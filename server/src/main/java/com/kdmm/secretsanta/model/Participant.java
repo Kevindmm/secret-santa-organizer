@@ -1,6 +1,7 @@
 package com.kdmm.secretsanta.model;
 
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 
 @Entity
 public class Participant {
@@ -18,6 +19,19 @@ public class Participant {
 
     private String assignedToEmail;  // Only this field
     private boolean emailSent = false;
+
+    /**
+     * True when the address has been proven with the confirmation email.
+     * Defaults to true so rows created before double opt-in (and participants
+     * built in tests) keep participating in the draw. New joins set it to
+     * false explicitly.
+     */
+    private boolean confirmed = true;
+
+    /** Single-use secret sent in the confirmation link. */
+    private String confirmationToken;
+    private LocalDateTime confirmationSentAt;
+    private LocalDateTime confirmationTokenExpiresAt;
 
     public Participant() {}
 
@@ -43,6 +57,27 @@ public class Participant {
 
     public boolean isEmailSent() { return emailSent; }
     public void setEmailSent(boolean emailSent) { this.emailSent = emailSent; }
+
+    public boolean isConfirmed() { return confirmed; }
+    public void setConfirmed(boolean confirmed) { this.confirmed = confirmed; }
+
+    public String getConfirmationToken() { return confirmationToken; }
+    public void setConfirmationToken(String confirmationToken) {
+        this.confirmationToken = confirmationToken;
+    }
+
+    public LocalDateTime getConfirmationSentAt() { return confirmationSentAt; }
+    public void setConfirmationSentAt(LocalDateTime confirmationSentAt) {
+        this.confirmationSentAt = confirmationSentAt;
+    }
+
+    public LocalDateTime getConfirmationTokenExpiresAt() {
+        return confirmationTokenExpiresAt;
+    }
+
+    public void setConfirmationTokenExpiresAt(LocalDateTime confirmationTokenExpiresAt) {
+        this.confirmationTokenExpiresAt = confirmationTokenExpiresAt;
+    }
 
     // helper
     public boolean isAssigned() {

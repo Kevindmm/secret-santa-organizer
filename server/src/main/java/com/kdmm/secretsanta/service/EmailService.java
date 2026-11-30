@@ -183,6 +183,82 @@ public class EmailService {
     }
 
     /**
+     * Sends the double opt-in link. The participant does not enter the draw
+     * until that link is opened.
+     *
+     * @return a future that completes with {@code true} when Brevo accepted the
+     *         message and {@code false} when it was skipped or rejected.
+     */
+    public CompletableFuture<Boolean> sendJoinConfirmation(String recipientName,
+                                                           String recipientEmail,
+                                                           String gameName,
+                                                           String confirmationUrl) {
+        String maskedRecipient = EmailMasker.mask(recipientEmail);
+
+        if (unavailableReason != null) {
+            if (brevoApiKey == null) {
+                log.info("SIMULATED CONFIRMATION EMAIL To: {}, Game: {}", maskedRecipient, gameName);
+            } else {
+                log.warn("Confirmation email not sent to {}: {}", maskedRecipient, unavailableReason);
+            }
+            return CompletableFuture.completedFuture(false);
+        }
+
+        if (!isValidEmail(recipientEmail)) {
+            log.error("Skipping confirmation email: invalid recipient address for {}.",
+                    maskedRecipient);
+            return CompletableFuture.completedFuture(false);
+        }
+
+        log.info("Sending confirmation email: recipient={}, sender={}",
+                maskedRecipient, EmailMasker.mask(fromAddress));
+
+        long startedAt = System.nanoTime();
+
+        try {
+            String jsonBody = buildConfirmationEmailJson(
+                    recipientName, recipientEmail, gameName, confirmationUrl);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(BREVO_API_URL))
+                    .header("accept", "application/json")
+                    .header("api-key", brevoApiKey)
+                    .header("content-type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .timeout(Duration.ofSeconds(30))
+                    .build();
+
+            return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                    .thenApply(response -> {
+                        long durationMs = elapsedMillis(startedAt);
+                        if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                            log.info("Brevo accepted confirmation email: recipient={}, "
+                                            + "httpStatus={}, messageId={}, durationMs={}",
+                                    maskedRecipient, response.statusCode(),
+                                    messageId(response.body()), durationMs);
+                            return true;
+                        }
+                        log.error("Brevo rejected confirmation email: recipient={}, "
+                                        + "httpStatus={}, durationMs={}. {}",
+                                maskedRecipient, response.statusCode(), durationMs,
+                                brevoHint(response.statusCode()));
+                        return false;
+                    })
+                    .exceptionally(e -> {
+                        log.error("Confirmation email failed: recipient={}, durationMs={}, error={}",
+                                maskedRecipient, elapsedMillis(startedAt), e.getMessage());
+                        return false;
+                    });
+
+        } catch (Exception e) {
+            log.error("Confirmation email could not be built or queued: recipient={}, "
+                            + "durationMs={}, error={}",
+                    maskedRecipient, elapsedMillis(startedAt), e.getMessage());
+            return CompletableFuture.completedFuture(false);
+        }
+    }
+
+    /**
      * Reads the id of the queued message. Brevo returns {@code {"messageId":...}}.
      * Only the id is used; the response body is never logged as a whole.
      */
@@ -210,6 +286,131 @@ public class EmailService {
             case 429 -> "Brevo rate limit reached.";
             default -> "Unexpected response from Brevo.";
         };
+    }
+
+    // Package-private so the payload (escaping) can be unit tested.
+    String buildConfirmationEmailJson(String recipientName,
+                                      String recipientEmail,
+                                      String gameName,
+                                      String confirmationUrl) throws JacksonException {
+        String plainName = singleLine(recipientName);
+        String plainGameName = singleLine(gameName);
+        String url = requireHttpUrl(confirmationUrl);
+
+        String greetingPlain = plainName.isEmpty() ? "\u00A1Hola!" : "\u00A1Hola, " + plainName + "!";
+        String gamePhrase = plainGameName.isEmpty()
+                ? "un amigo invisible"
+                : "\"" + plainGameName + "\"";
+        String bodyPlain = "Has pedido unirte a " + gamePhrase
+                + ". Confirma que este correo es tuyo para entrar en el sorteo.";
+        String footerPlain = "Si no has sido t\u00FA, ignora este correo: sin confirmar no entrar\u00E1s en el sorteo.";
+
+        // User content is escaped before it enters the template. Braces are also
+        // encoded so a name such as "{{URL}}" cannot break the placeholders.
+        String safeGreeting = escapeForTemplate(greetingPlain);
+        String safeBody = escapeForTemplate(bodyPlain);
+        String safeFooter = escapeForTemplate(footerPlain);
+        String safeUrl = escapeForTemplate(url);
+
+        String htmlContent = """
+                <!DOCTYPE html>
+                <html lang="es">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                    <meta name="x-apple-disable-message-reformatting">
+                    <meta name="color-scheme" content="light">
+                    <meta name="supported-color-schemes" content="light">
+                    <title>Confirma tu plaza</title>
+                </head>
+                <body style="margin:0;padding:0;background-color:#f3eee4;">
+                    <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f3eee4;">
+                        Abre este correo para confirmar tu plaza en el amigo invisible.
+                    </div>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3eee4;">
+                        <tr>
+                            <td align="center" style="padding:32px 12px 38px 12px;">
+                                <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#fffdf8;border:1px solid #e5dccb;border-radius:16px;overflow:hidden;">
+                                    <tr>
+                                        <td style="height:6px;background-color:#b83c38;background-image:linear-gradient(90deg,#b83c38 0%,#d9b96a 50%,#14492f 100%);font-size:0;line-height:0;">&nbsp;</td>
+                                    </tr>
+                                    <tr>
+                                        <td bgcolor="#123f2a" style="background-color:#123f2a;background-image:linear-gradient(135deg,#123f2a 0%,#1c5c3d 100%);padding:32px 30px;">
+                                            <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;color:#e9cb7b;">Secret Santa Organizer</p>
+                                            <h1 style="margin:12px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.22;color:#ffffff;">Confirma tu plaza</h1>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:30px 30px 8px 30px;font-family:Arial,Helvetica,sans-serif;">
+                                            <p style="margin:0 0 14px;font-size:18px;line-height:1.5;font-weight:bold;color:#1b2a22;">{{GREETING}}</p>
+                                            <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#5b6b62;">{{BODY}}</p>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td align="center" style="padding:0 30px 10px 30px;">
+                                            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                                                <tr>
+                                                    <td bgcolor="#b83c38" style="border-radius:10px;">
+                                                        <a href="{{URL}}" style="display:inline-block;padding:15px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">Confirmar mi plaza</a>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:16px 30px 30px 30px;font-family:Arial,Helvetica,sans-serif;">
+                                            <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:#7f9187;">Si el bot\u00F3n no funciona, copia este enlace en tu navegador:</p>
+                                            <p style="margin:0 0 20px;font-size:12px;line-height:1.6;word-break:break-all;"><a href="{{URL}}" style="color:#1c5c3d;">{{URL}}</a></p>
+                                            <p style="margin:0;padding-top:16px;border-top:1px solid #e8e0d2;font-size:12px;line-height:1.6;color:#6b7f74;">{{FOOTER}}</p>
+                                        </td>
+                                    </tr>
+                                </table>
+                                <p style="margin:18px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#7f9187;text-align:center;">Hecho con cari\u00F1o para que nadie se quede sin regalo.</p>
+                            </td>
+                        </tr>
+                    </table>
+                </body>
+                </html>
+                """.replace("{{GREETING}}", safeGreeting)
+                .replace("{{BODY}}", safeBody)
+                .replace("{{FOOTER}}", safeFooter)
+                .replace("{{URL}}", safeUrl);
+
+        String text = greetingPlain + "\n\n"
+                + "Has pedido unirte a " + gamePhrase
+                + ". Confirma tu plaza abriendo este enlace:\n\n"
+                + url + "\n\n"
+                + footerPlain;
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("sender", Map.of(
+                "email", fromAddress == null ? "" : fromAddress,
+                "name", singleLine(senderName).isEmpty()
+                        ? "Secret Santa Organizer" : singleLine(senderName)));
+        payload.put("to", List.of(Map.of(
+                "email", recipientEmail == null ? "" : recipientEmail,
+                "name", plainName)));
+        payload.put("subject", plainGameName.isEmpty()
+                ? "Confirma tu plaza en el amigo invisible"
+                : "Confirma tu plaza en \"" + plainGameName + "\"");
+        payload.put("htmlContent", htmlContent);
+        payload.put("textContent", text);
+
+        return objectMapper.writeValueAsString(payload);
+    }
+
+    private static String requireHttpUrl(String url) {
+        String trimmed = url == null ? "" : url.trim();
+        if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) {
+            throw new IllegalArgumentException("Confirmation URL must use HTTP or HTTPS");
+        }
+        return trimmed;
+    }
+
+    private static String escapeForTemplate(String value) {
+        return HtmlUtils.htmlEscape(value)
+                .replace("{", "&#123;")
+                .replace("}", "&#125;");
     }
 
     // Package-private so the payload (escaping) can be unit tested.

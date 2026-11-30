@@ -2,7 +2,7 @@
 
 Full-stack application for organizing Secret Santa gift exchanges. A game is created with a budget and a date, participants join with a share code, and the backend performs a fair random draw and emails each participant their assigned person.
 
-There are no user accounts: the game code is the only access. The project is split into a SvelteKit frontend and a Spring Boot API, with PostgreSQL as the database.
+There are no user accounts: the game code is the only way into a game, plus an organizer password chosen at creation that protects the draw and deletions. The project is split into a SvelteKit frontend and a Spring Boot API, with PostgreSQL as the database.
 
 ## Live demo
 
@@ -37,10 +37,12 @@ The frontend is hosted on Vercel, the API on Render and the database on Supabase
 
 The UI is a single page with two tabs:
 
-1. **Unirme**: sends `POST /api/games/{code}/participants` with the participant data and wishlist. It is the default tab, because most visitors arrive with a code.
-2. **Crear intercambio**: sends `POST /api/games` with the name, budget and date, then shows the generated share code.
+1. **Unirme**: sends `POST /api/games/{code}/participants` with the participant data and wishlist. It is the default tab, because most visitors arrive with a code. The participant stays pending until they open the confirmation link sent by email.
+2. **Crear intercambio**: sends `POST /api/games` with the name, budget, date and organizer password, then shows the generated share code.
 
-The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses, and triggers the draw with `POST /api/games/{code}/assign`.
+The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses and their confirmation state, and triggers the draw with `POST /api/games/{code}/assign`. The organizer password is sent in the `X-Game-Password` header for the draw and for deletions. The panel can also remove a participant or delete the whole game.
+
+The confirmation link from the email opens `/confirmar?token=...`. That page calls `POST /api/participants/confirm` and shows whether the address was verified, the link expired or the draw already happened.
 
 The API base URL is read from `PUBLIC_API_URL` (see `frontend/src/lib/config.js`). If it is not defined, the app points to the deployed Render backend, so a local frontend must set it explicitly. Styling is plain CSS; no Tailwind or UI framework is used.
 
@@ -54,11 +56,38 @@ The backend follows a conventional layered structure:
 controller -> service -> repository -> PostgreSQL
 ```
 
-- `GameController` exposes the REST endpoints.
-- `GameService` contains the business rules: game creation, participant registration, participant deletion, listing and the draw.
+- `GameController` exposes the game and participant REST endpoints.
+- `ParticipantController` confirms a participant from the double opt-in token.
+- `GameService` contains the business rules: game creation, participant registration and confirmation, participant deletion, game deletion, listing and the draw.
 - `GameRepository` and `ParticipantRepository` are Spring Data JPA repositories.
-- `EmailService` sends the assignment email through the Brevo HTTP API.
+- `EmailService` sends the confirmation and assignment emails through the Brevo HTTP API.
 - `GlobalExceptionHandler` maps domain exceptions to HTTP status codes.
+
+### Organizer password
+
+Every new game is created with a password chosen by its creator (6 to 72 characters). Only a BCrypt hash is stored in `game.admin_password_hash`; the plain password never reaches the database or the logs. The creator's browser remembers it in `localStorage`, but it is never shown by the API, so other organizers must receive it separately.
+
+The password is required in the `X-Game-Password` header for:
+
+- running the draw: `POST /api/games/{gameId}/assign`;
+- removing a participant: `DELETE /api/games/{gameId}/participants/{participantId}`;
+- deleting the game: `DELETE /api/games/{gameId}`.
+
+Joining, listing participants and confirming an email do not need it. A wrong or missing password returns `403` with `{"error":"La contraseña de organizador no es correcta."}`.
+
+Games created before this feature have `admin_password_hash = null`. They keep working exactly as before, without a password, so an upgrade does not lock anyone out of an existing game.
+
+### Double opt-in
+
+A join does not put the address in the draw immediately:
+
+1. `POST /api/games/{gameId}/participants` stores the participant with `confirmed = false` and a random 32-byte token, valid for 48 hours.
+2. Brevo sends a confirmation email with a link to `{FRONTEND_URL}/confirmar?token=...`.
+3. The page calls `POST /api/participants/confirm` with `{"token":"..."}`. Only then is the participant marked as confirmed.
+
+The join response reports what happened: `CONFIRMATION_SENT`, `ALREADY_PENDING` (the previous email was sent less than two minutes ago) or `EMAIL_FAILED`. Repeating the join for the same unconfirmed address sends a new link after the cooldown and also lets the person fix their name or wishlist. Repeating it for a confirmed address is a duplicate and returns `409`.
+
+Only confirmed participants enter the draw, and they are also the ones counted against the minimum of three. Joins and confirmations are rejected with `409` once the draw is done, because a late participant would never receive an assignment. Reopening a used confirmation link is idempotent and shows success again.
 
 ### The draw
 
@@ -68,7 +97,7 @@ The draw uses Sattolo's algorithm, which produces a random cyclic permutation. T
 - every participant appears exactly once as a receiver;
 - the result is produced on the first attempt, without retry loops.
 
-Once the draw is done, the game is marked as assigned and participants can no longer be deleted, so the existing pairs stay consistent.
+Once the draw is done, the game is marked as assigned and participants can no longer be deleted, so the existing pairs stay consistent. Deleting the whole game is still allowed: the assignments already live in the participants' inboxes, and the organizer may want to clean up.
 
 ### Email safety
 
@@ -95,11 +124,13 @@ Without credentials, local runs simply skip delivery: the draw succeeds and the 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/api/games` | List games with budget, date, participant count and status |
-| `POST` | `/api/games` | Create a game and return its share code |
-| `POST` | `/api/games/{gameId}/participants` | Add a participant to a game |
-| `GET` | `/api/games/{gameCode}/participants` | List participants with masked emails |
-| `POST` | `/api/games/{gameId}/assign` | Run the draw and return how many emails Brevo accepted (`emailsDispatched`) out of `participants` |
-| `DELETE` | `/api/games/{gameId}/participants/{participantId}` | Remove a participant before the draw |
+| `POST` | `/api/games` | Create a game with its organizer password and return the share code |
+| `POST` | `/api/games/{gameId}/participants` | Join a game; starts the email confirmation |
+| `POST` | `/api/participants/confirm` | Confirm an address with the token from the email |
+| `GET` | `/api/games/{gameCode}/participants` | List participants with masked emails and confirmation state |
+| `POST` | `/api/games/{gameId}/assign` | Run the draw and return how many emails Brevo accepted (`emailsDispatched`) out of `participants` (`X-Game-Password` required on protected games) |
+| `DELETE` | `/api/games/{gameId}/participants/{participantId}` | Remove a participant before the draw (`X-Game-Password` required) |
+| `DELETE` | `/api/games/{gameId}` | Delete a game and all its participants (`X-Game-Password` required) |
 
 Game codes are 8 characters, uppercase. Requests and responses use JSON.
 
@@ -108,7 +139,7 @@ Quick check once the backend is running:
 ```bash
 curl -X POST http://localhost:8080/api/games \
   -H "Content-Type: application/json" \
-  -d '{"name":"Test","maxPrice":10,"exchangeDate":"2026-12-24"}'
+  -d '{"name":"Test","maxPrice":10,"exchangeDate":"2026-12-24","adminPassword":"santa-2026"}'
 ```
 
 ## Requirements
@@ -148,15 +179,18 @@ cd server
 .\mvnw.cmd spring-boot:run
 ```
 
-The API starts on `http://localhost:8080`. Tables are created or updated by Hibernate on startup, so no manual migration is needed.
+The API starts on `http://localhost:8080`. Locally, Hibernate creates or updates the tables on startup, so no manual migration is needed. In the production profile, `schema.sql` owns the schema and applies idempotent `ALTER TABLE ... IF NOT EXISTS` statements, so an existing Supabase database is upgraded without losing data.
 
-Optional environment variables for email delivery:
+Optional environment variables for email delivery and confirmation links:
 
 ```text
 MAIL_FROM=verified-sender@example.com
 MAIL_FROM_NAME=Secret Santa Organizer
 BREVO_API_KEY=your-brevo-api-key
+FRONTEND_URL=http://localhost:5173
 ```
+
+`FRONTEND_URL` is the base used to build the double opt-in link. In production it defaults to the deployed demo, so set it if the frontend lives somewhere else. Locally it defaults to `http://localhost:5173`.
 
 Set them in your shell or in the run configuration of your IDE. On PowerShell:
 
@@ -194,7 +228,7 @@ cd server
 ./mvnw test
 ```
 
-Backend tests use an in-memory H2 database and do not require PostgreSQL. They cover the draw, participants, email formatting, the Brevo integration (with HTTP mocked), rate limits, masking and the health endpoint.
+Backend tests use an in-memory H2 database and do not require PostgreSQL. They cover the draw, the organizer password, double opt-in and confirmation tokens, deletions, email formatting, the Brevo integration (with HTTP mocked), rate limits, masking and the health endpoint.
 
 ```bash
 cd frontend
@@ -221,6 +255,8 @@ This starts PostgreSQL and the Spring Boot API on `http://localhost:8080`. The f
 | The UI shows no participants | The frontend points to Render; check `PUBLIC_API_URL` in `frontend/.env` |
 | CORS error in the browser | The frontend origin is not allowed in `CorsWebConfig`; localhost is allowed by default |
 | Draw returns `emailsDispatched: 0` | `MAIL_FROM` or `BREVO_API_KEY` is missing or invalid; the startup log explains which one |
+| Draw or deletion returns HTTP 403 | The organizer password is missing or wrong; legacy games without a password never return 403 |
+| Confirmation link says it expired | Tokens last 48 hours; join again to receive a new one |
 | Draw returns HTTP 409 | The game was already drawn; create a new game to test again |
 
 ## Configuration
@@ -230,15 +266,19 @@ This starts PostgreSQL and the Spring Boot API on `http://localhost:8080`. The f
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/secretsanta` | Database URL |
 | `SPRING_DATASOURCE_USERNAME` | `postgres` | Database user |
 | `SPRING_DATASOURCE_PASSWORD` | `postgres` | Database password |
-| `DB_POOL_SIZE` | `5` | Hikari maximum pool size |
+| `DB_POOL_SIZE` | `3` | Hikari maximum pool size (production profile) |
 | `DB_POOL_MIN_IDLE` | `2` | Hikari minimum idle connections |
 | `MAIL_FROM` | empty | Verified sender address in Brevo |
 | `MAIL_FROM_NAME` | `Secret Santa Organizer` | Sender display name |
 | `BREVO_API_KEY` | empty | Brevo API v3 key (`xkeysib-...`) |
+| `FRONTEND_URL` | demo / `http://localhost:5173` | Base URL for the confirmation link |
 | `RATE_LIMIT_ENABLED` | `true` | Enable or disable rate limiting |
 | `RATE_LIMIT_CREATE_GAMES` | `5` | Games per hour and IP |
 | `RATE_LIMIT_JOIN` | `10` | Joins per minute and IP |
 | `RATE_LIMIT_ASSIGN` | `3` | Draws per minute and IP |
+| `RATE_LIMIT_CONFIRM` | `20` | Confirmation attempts per minute and IP |
+| `RATE_LIMIT_DELETE_PARTICIPANT` | `10` | Participant deletions per minute and IP |
+| `RATE_LIMIT_DELETE_GAME` | `5` | Game deletions per minute and IP |
 | `PUBLIC_API_URL` | deployed backend | Frontend API base URL |
 
 Secrets such as `MAIL_FROM` and `BREVO_API_KEY` are read from environment variables and must never be committed. The repository only contains empty defaults.
@@ -254,8 +294,9 @@ Secrets such as `MAIL_FROM` and `BREVO_API_KEY` are read from environment variab
 
 ## Design decisions and limitations
 
-- There are no user accounts or passwords. A game code grants access to its game, which keeps the flow frictionless but means anyone with the code can join, run the draw or delete participants before the draw.
-- Emails are not verified with a double opt-in. Rate limits and the participant cap reduce abuse, but they do not prove ownership of an address.
+- There are no user accounts. A game code lets anyone join or list participants; the organizer password, chosen at creation, is required to run the draw or delete data. Anyone who receives that password can administer the game, so share it privately.
+- Confirmation tokens are single-purpose, random and expire after 48 hours. They are stored as plain values so the emailed link can be resolved with one indexed lookup; they cannot be used to read participant data.
+- Emails are verified with a free double opt-in: only addresses that open the emailed link enter the draw. This proves access to the mailbox without depending on a paid validation API.
 - Rate limits are stored in memory, so they reset when the backend restarts and are not shared between multiple instances.
 - `GET /api/games` lists every game. This is acceptable for the current scope but should be restricted if the application becomes multi-tenant.
 - A database unique constraint on `(game_id, email)` is not yet defined; duplicate checks are performed in the service layer.

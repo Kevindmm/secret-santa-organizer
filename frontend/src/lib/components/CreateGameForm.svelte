@@ -8,6 +8,7 @@
     Check,
     Copy,
     Gift,
+    KeyRound,
     Mail,
     PartyPopper,
     PencilLine,
@@ -20,6 +21,7 @@
   let maxPrice = 10;
   let exchangeDate = '';
   let minDate = '';
+  let adminPassword = '';
   let loading = false;
   /** @type {string | null} */
   let error = null;
@@ -71,7 +73,8 @@
         body: JSON.stringify({
           name: gameName,
           maxPrice: maxPrice,
-          exchangeDate: exchangeDate
+          exchangeDate: exchangeDate,
+          adminPassword: adminPassword
         })
       });
 
@@ -86,7 +89,17 @@
         return;
       }
 
-      successData = await response.json();
+      /** @type {{ gameId: string }} */
+      const data = await response.json();
+      successData = data;
+
+      // The creator's browser remembers the password, so the Santa panel can
+      // prefill it. Other admins will have to type the shared password.
+      try {
+        localStorage.setItem(`ss-admin-${data.gameId}`, adminPassword);
+      } catch {
+        // Private browsing or a full quota: the password still works if typed.
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       error =
@@ -129,6 +142,7 @@
     successData = null;
     gameName = '';
     maxPrice = 10;
+    adminPassword = '';
     initDate();
   }
 </script>
@@ -143,8 +157,9 @@
         <p class="eyebrow">Todo listo</p>
         <h2>¡{gameName} ya está en marcha!</h2>
         <p class="success-lede">
-          Comparte el código con tu grupo. Cuando todos se hayan unido, harás el
-          sorteo desde el Panel Santa.
+          Comparte el código con tu grupo. Cada persona recibirá un correo para
+          confirmar su plaza y, cuando estén dentro, harás el sorteo desde el
+          Panel Santa.
         </p>
       </div>
 
@@ -201,14 +216,23 @@
             </strong>
           </span>
         </li>
+        <li>
+          <span class="detail-icon" aria-hidden="true">
+            <KeyRound size={16} />
+          </span>
+          <span class="detail-copy">
+            <span>Contraseña de organizador</span>
+            <strong>La que elegiste, guardada en este navegador</strong>
+          </span>
+        </li>
       </ul>
 
       <div class="next-step">
         <Mail size={18} aria-hidden="true" />
         <p>
           <strong>Siguiente paso</strong>
-          Abre el Panel Santa y pulsa “Hacer el sorteo”. Los emails se envían
-          automáticamente a cada participante.
+          Comparte el código. Cuando los participantes confirmen su correo, abre
+          el Panel Santa y pulsa “Hacer el sorteo”.
         </p>
       </div>
 
@@ -295,10 +319,32 @@
         </div>
       </div>
 
+      <div class="field">
+        <label class="field-label" for="adminPassword">Contraseña de organizador</label>
+        <div class="input-wrap">
+          <KeyRound class="input-icon" size={18} aria-hidden="true" />
+          <input
+            id="adminPassword"
+            class="input"
+            type="password"
+            bind:value={adminPassword}
+            placeholder="Mínimo 6 caracteres"
+            required
+            minlength="6"
+            maxlength="72"
+            autocomplete="new-password"
+            disabled={loading}
+          />
+        </div>
+        <p class="field-hint">
+          La necesitarás para hacer el sorteo y eliminar participantes o el juego.
+        </p>
+      </div>
+
       <button
         type="submit"
         class="btn btn-primary btn-block submit-btn"
-        disabled={loading || !gameName.trim()}
+        disabled={loading || !gameName.trim() || adminPassword.length < 6}
       >
         {#if loading}
           <span class="spinner" aria-hidden="true"></span>
@@ -309,7 +355,7 @@
         {/if}
       </button>
 
-      <p class="form-note">Recibirás un código para compartir con el grupo.</p>
+      <p class="form-note">Recibirás un código para compartir y una contraseña de organizador.</p>
     </form>
   {/if}
 </div>

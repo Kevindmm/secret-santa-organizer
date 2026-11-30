@@ -20,11 +20,14 @@ public interface GameRepository extends JpaRepository<Game, String> {
     @Query("""
             select new com.kdmm.secretsanta.dto.GameJoinStats(
                 g.id,
+                g.name,
+                g.assignmentsDone,
                 count(p),
-                count(case when lower(p.email) = lower(:email) then 1 end))
+                count(case when lower(p.email) = lower(:email) then 1 end),
+                count(case when lower(p.email) = lower(:email) and p.confirmed = true then 1 end))
             from Game g left join g.participants p
             where g.id = :gameId
-            group by g.id
+            group by g.id, g.name, g.assignmentsDone
             """)
     Optional<GameJoinStats> findJoinStats(@Param("gameId") String gameId,
                                           @Param("email") String email);

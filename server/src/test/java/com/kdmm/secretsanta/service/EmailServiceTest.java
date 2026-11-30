@@ -11,6 +11,7 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EmailServiceTest {
@@ -169,6 +170,59 @@ class EmailServiceTest {
                 paddedSender.buildEmailJson(giver, receiver, new Game("ABC12345")));
 
         assertEquals("from@test.com", payload.path("sender").path("email").asText());
+    }
+
+    @Test
+    void buildConfirmationEmailJson_escapesUserContentAndIncludesTheLink() throws Exception {
+        String json = emailService.buildConfirmationEmailJson(
+                "Ana <script>alert('x')</script>\nBcc: evil@test.com",
+                "ana@test.com",
+                "<b>Navidad</b>",
+                "https://app.test/confirmar?token=abc_DEF-123");
+        JsonNode payload = objectMapper.readTree(json);
+
+        assertEquals("ana@test.com", payload.path("to").get(0).path("email").asText());
+        assertFalse(payload.path("to").get(0).path("name").asText().contains("\n"),
+                "Names must not contain header-breaking newlines");
+        assertFalse(json.contains("test-api-key"), "The API key must never be part of the payload");
+
+        String html = payload.path("htmlContent").asText();
+        String text = payload.path("textContent").asText();
+
+        assertTrue(html.contains("&lt;script&gt;"));
+        assertFalse(html.contains("<script>alert"), "HTML must be escaped inside the email");
+        assertTrue(html.contains("&lt;b&gt;Navidad&lt;/b&gt;"));
+        assertTrue(html.contains("href=\"https://app.test/confirmar?token=abc_DEF-123\""));
+        assertTrue(text.contains("https://app.test/confirmar?token=abc_DEF-123"));
+        assertTrue(payload.path("subject").asText().contains("Navidad"));
+    }
+
+    @Test
+    void buildConfirmationEmailJson_encodesTemplateBracesInUserContent() throws Exception {
+        JsonNode payload = objectMapper.readTree(emailService.buildConfirmationEmailJson(
+                "{{URL}}", "ana@test.com", "{{FOOTER}}",
+                "https://app.test/confirmar?token=abc"));
+
+        String html = payload.path("htmlContent").asText();
+        assertTrue(html.contains("&#123;&#123;URL&#125;&#125;"),
+                "Braces in a name must not be replaced as template placeholders");
+        assertFalse(html.contains("{{URL}}"), "No raw placeholder may survive");
+        assertFalse(html.contains("{{FOOTER}}"), "No raw placeholder may survive");
+    }
+
+    @Test
+    void buildConfirmationEmailJson_rejectsNonHttpLinks() {
+        assertThrows(IllegalArgumentException.class, () -> emailService.buildConfirmationEmailJson(
+                "Ana", "ana@test.com", "Navidad", "javascript:alert(1)"));
+    }
+
+    @Test
+    void sendJoinConfirmation_doesNotCallBrevoWhenSenderIsMissing() {
+        EmailService withoutSender =
+                new EmailService(objectMapper, "test-api-key", "   ", "Secret Santa");
+
+        assertFalse(withoutSender.sendJoinConfirmation(
+                "Ana", "ana@test.com", "Navidad", "https://app.test/confirmar?token=abc").join());
     }
 
     private static Participant participant(long id, String name, String email) {

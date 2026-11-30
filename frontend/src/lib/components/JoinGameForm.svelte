@@ -3,10 +3,11 @@
   import {
     AlertCircle,
     ArrowRight,
-    Check,
     Gift,
     KeyRound,
     Mail,
+    MailCheck,
+    RefreshCw,
     Sparkles,
     User,
     UserPlus
@@ -21,7 +22,12 @@
   let loading = false;
   /** @type {string | null} */
   let error = null;
-  let success = false;
+  /**
+   * Result reported by the API. The participant only enters the draw after
+   * opening the confirmation link, so "joined" is no longer a single state.
+   * @type {'CONFIRMATION_SENT' | 'ALREADY_PENDING' | 'EMAIL_FAILED' | null}
+   */
+  let outcome = null;
 
   // Auto-uppercase game code
   $: formattedGameCode = gameCode.toUpperCase();
@@ -57,24 +63,36 @@
       });
 
       if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        const serverError = typeof data?.error === 'string' ? data.error : null;
+
         if (response.status === 404) {
           error = 'Juego no encontrado. Verifica el código.';
         } else if (response.status === 409) {
-          error = 'Este email ya está registrado en el juego.';
+          error = serverError || 'No se pudo unir al juego.';
         } else if (response.status === 429) {
           error = 'Demasiados intentos. Espera un minuto y vuelve a probar.';
         } else {
-          error = 'Error al unirse al juego. Verifica los datos.';
+          error = serverError || 'Error al unirse al juego. Verifica los datos.';
         }
         return;
       }
 
-      success = true;
+      const data = await response.json().catch(() => null);
+      // EMAIL_FAILED also answers 200: the row exists but no link was sent.
+      outcome = data?.outcome || 'CONFIRMATION_SENT';
     } catch {
       error = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
     } finally {
       loading = false;
     }
+  }
+
+  // Retry after a delivery failure. The backend applies no cooldown when the
+  // previous attempt never reached Brevo, so an immediate retry is allowed.
+  function retryConfirmation() {
+    outcome = null;
+    joinGame();
   }
 
   // Simple email validation
@@ -85,7 +103,8 @@
 
   // Reset form
   function joinAnother() {
-    success = false;
+    outcome = null;
+    error = null;
     gameCode = '';
     participantName = '';
     participantEmail = '';
@@ -94,18 +113,40 @@
 </script>
 
 <div class="join-game-form glass-card">
-  {#if success}
+  {#if outcome}
     <div class="success-card pop-in" role="status">
       <div class="success-hero">
-        <span class="success-mark" aria-hidden="true">
-          <Check size={30} strokeWidth={2.2} />
+        <span class="success-mark" class:warning={outcome === 'EMAIL_FAILED'} aria-hidden="true">
+          {#if outcome === 'EMAIL_FAILED'}
+            <AlertCircle size={30} strokeWidth={2.2} />
+          {:else}
+            <MailCheck size={30} strokeWidth={2.2} />
+          {/if}
         </span>
-        <p class="eyebrow">Estás dentro</p>
-        <h2>¡Bienvenido, {participantName}!</h2>
-        <p class="success-lede">
-          Tu plaza está confirmada. Solo queda esperar a que el organizador haga
-          el sorteo.
-        </p>
+
+        {#if outcome === 'EMAIL_FAILED'}
+          <p class="eyebrow warning-text">Casi dentro</p>
+          <h2>No pudimos enviarte el correo</h2>
+          <p class="success-lede">
+            Tu plaza queda reservada, pero el correo de confirmación no salió.
+            Comprueba que <strong>{participantEmail}</strong> esté bien escrito y
+            vuelve a intentarlo.
+          </p>
+        {:else if outcome === 'ALREADY_PENDING'}
+          <p class="eyebrow">Revisa tu correo</p>
+          <h2>Ya te escribimos, {participantName}</h2>
+          <p class="success-lede">
+            Te enviamos el enlace hace un momento a <strong>{participantEmail}</strong>.
+            Ábrelo para confirmar tu plaza; si no lo ves, mira en spam.
+          </p>
+        {:else}
+          <p class="eyebrow">Un paso más</p>
+          <h2>Confirma tu correo, {participantName}</h2>
+          <p class="success-lede">
+            Tu plaza está reservada. Te hemos enviado un enlace a
+            <strong>{participantEmail}</strong>; ábrelo para entrar en el sorteo.
+          </p>
+        {/if}
 
         <div class="pill-row">
           <span class="chip chip-gold">
@@ -119,40 +160,80 @@
         </div>
       </div>
 
-      <div class="info-card">
-        <h3>
-          <Mail size={17} aria-hidden="true" />
-          ¿Qué pasa ahora?
-        </h3>
-        <ol>
-          <li>
-            <span aria-hidden="true">1</span>
-            Espera a que el organizador haga el sorteo.
-          </li>
-          <li>
-            <span aria-hidden="true">2</span>
-            Recibirás un email con tu amigo secreto.
-          </li>
-          <li>
-            <span aria-hidden="true">3</span>
-            Mantén el secreto hasta el día del intercambio.
-          </li>
-        </ol>
-      </div>
+      {#if outcome === 'EMAIL_FAILED'}
+        <div class="info-card warning-card">
+          <h3>
+            <AlertCircle size={17} aria-hidden="true" />
+            ¿Qué puedo hacer?
+          </h3>
+          <p class="warning-copy">
+            Revisa la dirección y pulsa “Reenviar correo”. Si el problema sigue,
+            pide al organizador que te añada o prueba con otra cuenta de correo.
+          </p>
+        </div>
+      {:else}
+        <div class="info-card">
+          <h3>
+            <Mail size={17} aria-hidden="true" />
+            ¿Qué hago ahora?
+          </h3>
+          <ol>
+            <li>
+              <span aria-hidden="true">1</span>
+              Abre el correo que te acabamos de enviar.
+            </li>
+            <li>
+              <span aria-hidden="true">2</span>
+              Pulsa “Confirmar mi plaza”.
+            </li>
+            <li>
+              <span aria-hidden="true">3</span>
+              Listo: ya estarás dentro del sorteo.
+            </li>
+          </ol>
+        </div>
 
-      <div class="next-step">
-        <Sparkles size={18} aria-hidden="true" />
-        <p>
-          <strong>Consejo</strong>
-          Añade ideas a tu lista de deseos si aún no lo has hecho: ayudan mucho a
-          quien te toque.
-        </p>
-      </div>
+        <div class="next-step">
+          <Sparkles size={18} aria-hidden="true" />
+          <p>
+            <strong>Sin confirmar no hay plaza</strong>
+            El enlace caduca en 48 horas. Si no llega, revisa spam o vuelve a
+            enviarlo desde aquí.
+          </p>
+        </div>
+      {/if}
 
-      <button type="button" class="btn btn-secondary btn-block secondary-btn" on:click={joinAnother}>
-        <UserPlus size={17} aria-hidden="true" />
-        Unirme a otro intercambio
-      </button>
+      {#if outcome === 'EMAIL_FAILED'}
+        <div class="success-actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-block"
+            on:click={retryConfirmation}
+            disabled={loading}
+          >
+            {#if loading}
+              <span class="spinner" aria-hidden="true"></span>
+              Reintentando…
+            {:else}
+              <RefreshCw size={17} aria-hidden="true" />
+              Reenviar correo
+            {/if}
+          </button>
+          <button type="button" class="btn btn-secondary btn-block" on:click={joinAnother}>
+            <UserPlus size={17} aria-hidden="true" />
+            Probar con otro email
+          </button>
+        </div>
+      {:else}
+        <button
+          type="button"
+          class="btn btn-secondary btn-block secondary-btn"
+          on:click={joinAnother}
+        >
+          <UserPlus size={17} aria-hidden="true" />
+          Unirme a otro intercambio
+        </button>
+      {/if}
     </div>
   {:else}
     <div class="form-header">
@@ -234,7 +315,10 @@
             disabled={loading}
           />
         </div>
-        <p class="field-hint">Aquí recibirás la asignación de tu amigo secreto.</p>
+        <p class="field-hint">
+          Te enviaremos un correo para confirmar que es tuyo. Sin abrirlo no
+          entrarás en el sorteo.
+        </p>
       </div>
 
       <div class="field">
@@ -274,7 +358,10 @@
         {/if}
       </button>
 
-      <p class="form-note">Tu email solo se usa para enviarte la asignación.</p>
+      <p class="form-note">
+        Te enviaremos un correo para confirmar tu plaza. Después recibirás aquí
+        tu amigo secreto.
+      </p>
     </form>
   {/if}
 </div>
@@ -405,6 +492,25 @@
     box-shadow: 0 16px 36px -18px rgba(102, 199, 154, 0.65);
   }
 
+  .success-mark.warning {
+    color: #ffd7a3;
+    background:
+      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.18), transparent 55%),
+      linear-gradient(145deg, rgba(233, 203, 123, 0.28), rgba(150, 96, 40, 0.18));
+    border-color: rgba(233, 203, 123, 0.4);
+    box-shadow: 0 16px 36px -18px rgba(233, 203, 123, 0.5);
+  }
+
+  .warning-text {
+    color: var(--gold);
+  }
+
+  .success-lede strong {
+    color: var(--text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
   .success-hero h2 {
     margin: 0.35rem 0 0.5rem;
     font-size: clamp(1.35rem, 5.5vw, 1.7rem);
@@ -495,6 +601,27 @@
     border-radius: 50%;
     font-size: 0.68rem;
     font-weight: 700;
+  }
+
+  .warning-card {
+    background: rgba(233, 203, 123, 0.07);
+    border-color: rgba(233, 203, 123, 0.22);
+  }
+
+  .warning-card h3 :global(svg) {
+    color: var(--gold);
+  }
+
+  .warning-copy {
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 0.81rem;
+    line-height: 1.5;
+  }
+
+  .success-actions {
+    display: grid;
+    gap: 0.6rem;
   }
 
   .next-step {

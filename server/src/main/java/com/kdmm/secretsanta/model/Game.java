@@ -20,6 +20,12 @@ public class Game {
 
     private boolean assignmentsDone = false;
 
+    /**
+     * BCrypt hash of the organizer password. Null on games created before the
+     * password existed; those games keep working without one.
+     */
+    private String adminPasswordHash;
+
     public Game() {}
 
     public Game(String id) {
@@ -43,4 +49,9 @@ public class Game {
 
     public boolean isAssignmentsDone() { return assignmentsDone; }
     public void setAssignmentsDone(boolean assignmentsDone) { this.assignmentsDone = assignmentsDone; }
+
+    public String getAdminPasswordHash() { return adminPasswordHash; }
+    public void setAdminPasswordHash(String adminPasswordHash) {
+        this.adminPasswordHash = adminPasswordHash;
+    }
 }

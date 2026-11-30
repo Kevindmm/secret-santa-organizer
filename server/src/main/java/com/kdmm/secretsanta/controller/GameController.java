@@ -3,6 +3,7 @@ package com.kdmm.secretsanta.controller;
 import com.kdmm.secretsanta.dto.AssignmentResult;
 import com.kdmm.secretsanta.dto.GameRequest;
 import com.kdmm.secretsanta.dto.GameSummaryDTO;
+import com.kdmm.secretsanta.dto.JoinResult;
 import com.kdmm.secretsanta.dto.ParticipantDTO;
 import com.kdmm.secretsanta.dto.ParticipantRequest;
 import com.kdmm.secretsanta.service.GameService;
@@ -17,6 +18,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/games")
 public class GameController {
+
+    private static final String GAME_PASSWORD_HEADER = "X-Game-Password";
 
     private final GameService gameService;
 
@@ -38,16 +41,17 @@ public class GameController {
     }
 
     @PostMapping("/{gameId}/participants")
-    public ResponseEntity<Void> joinGame(
+    public ResponseEntity<JoinResult> joinGame(
             @PathVariable String gameId,
             @Valid @RequestBody ParticipantRequest request) {
-        gameService.addParticipant(gameId, request);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(gameService.addParticipant(gameId, request));
     }
 
     @PostMapping("/{gameId}/assign")
-    public ResponseEntity<AssignmentResult> assignSecretSantas(@PathVariable String gameId) {
-        return ResponseEntity.ok(gameService.assignSecretSantas(gameId));
+    public ResponseEntity<AssignmentResult> assignSecretSantas(
+            @PathVariable String gameId,
+            @RequestHeader(value = GAME_PASSWORD_HEADER, required = false) String adminPassword) {
+        return ResponseEntity.ok(gameService.assignSecretSantas(gameId, adminPassword));
     }
 
     @GetMapping("/{gameCode}/participants")
@@ -59,8 +63,17 @@ public class GameController {
     @DeleteMapping("/{gameId}/participants/{participantId}")
     public ResponseEntity<Void> deleteParticipant(
             @PathVariable String gameId,
-            @PathVariable Long participantId) {
-        gameService.deleteParticipant(gameId, participantId);
+            @PathVariable Long participantId,
+            @RequestHeader(value = GAME_PASSWORD_HEADER, required = false) String adminPassword) {
+        gameService.deleteParticipant(gameId, participantId, adminPassword);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{gameId}")
+    public ResponseEntity<Void> deleteGame(
+            @PathVariable String gameId,
+            @RequestHeader(value = GAME_PASSWORD_HEADER, required = false) String adminPassword) {
+        gameService.deleteGame(gameId, adminPassword);
         return ResponseEntity.noContent().build();
     }
 }

@@ -8,7 +8,8 @@ public record ParticipantDTO(
         Long id,
         String name,
         String email,
-        Boolean assigned
+        Boolean assigned,
+        Boolean confirmed
 ) {
     /**
      * Full addresses never leave the backend through this DTO.
@@ -18,6 +19,6 @@ public record ParticipantDTO(
     }
 
     public ParticipantDTO(Long id, String name, String email) {
-        this(id, name, email, null);
+        this(id, name, email, null, null);
     }
 }

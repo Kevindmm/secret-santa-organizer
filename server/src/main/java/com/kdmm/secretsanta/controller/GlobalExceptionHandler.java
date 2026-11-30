@@ -4,6 +4,8 @@ import com.kdmm.secretsanta.exception.AlreadyAssignedException;
 import com.kdmm.secretsanta.exception.DuplicateEmailException;
 import com.kdmm.secretsanta.exception.GameNotFoundException;
 import com.kdmm.secretsanta.exception.InsufficientParticipantsException;
+import com.kdmm.secretsanta.exception.InvalidConfirmationTokenException;
+import com.kdmm.secretsanta.exception.InvalidGamePasswordException;
 import com.kdmm.secretsanta.exception.ParticipantLimitException;
 import com.kdmm.secretsanta.exception.ParticipantNotFoundException;
 import org.slf4j.Logger;
@@ -52,6 +54,26 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleInsufficientParticipants(
             InsufficientParticipantsException ex) {
         log.info("Request rejected, not enough participants: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", ex.getMessage()));
+    }
+
+    /**
+     * The game exists but the organizer password is missing or wrong. 403 is
+     * used instead of 401 because there is no authentication scheme or login.
+     */
+    @ExceptionHandler(InvalidGamePasswordException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidGamePassword(
+            InvalidGamePasswordException ex) {
+        log.info("Request rejected, invalid game password");
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidConfirmationTokenException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidConfirmationToken(
+            InvalidConfirmationTokenException ex) {
+        log.info("Request rejected, invalid confirmation token");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", ex.getMessage()));
     }

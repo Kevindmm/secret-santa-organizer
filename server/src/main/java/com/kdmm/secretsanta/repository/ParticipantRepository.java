@@ -6,9 +6,14 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ParticipantRepository extends JpaRepository<Participant, Long> {
     List<Participant> findByGameId(String gameId);
+
+    Optional<Participant> findByGameIdAndEmail(String gameId, String email);
+
+    Optional<Participant> findByConfirmationToken(String confirmationToken);
 
     /**
      * Counts participants for every game in one query. The game list used to

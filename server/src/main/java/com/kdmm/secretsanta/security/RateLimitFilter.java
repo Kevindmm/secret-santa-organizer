@@ -14,9 +14,9 @@ import java.io.IOException;
 import java.time.Duration;
 
 /**
- * Applies rate limits to the actions that can trigger emails or create data.
- * Uses the first X-Forwarded-For hop when present (Render/proxies) and falls
- * back to the remote address.
+ * Applies rate limits to the actions that can trigger emails, create data or
+ * guess an organizer password. Uses the first X-Forwarded-For hop when present
+ * (Render/proxies) and falls back to the remote address.
  */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
@@ -25,39 +25,52 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final Duration CREATE_WINDOW = Duration.ofHours(1);
     private static final Duration JOIN_WINDOW = Duration.ofMinutes(1);
     private static final Duration ASSIGN_WINDOW = Duration.ofMinutes(1);
+    private static final Duration CONFIRM_WINDOW = Duration.ofMinutes(1);
+    private static final Duration DELETE_WINDOW = Duration.ofMinutes(1);
 
     private final RateLimiter rateLimiter;
     private final boolean enabled;
     private final int createGamesPerHour;
     private final int joinPerMinute;
     private final int assignPerMinute;
+    private final int confirmPerMinute;
+    private final int deleteParticipantPerMinute;
+    private final int deleteGamePerMinute;
 
     public RateLimitFilter(
             RateLimiter rateLimiter,
             @Value("${app.rate-limit.enabled:true}") boolean enabled,
             @Value("${app.rate-limit.create-games-per-hour:5}") int createGamesPerHour,
             @Value("${app.rate-limit.join-per-minute:10}") int joinPerMinute,
-            @Value("${app.rate-limit.assign-per-minute:3}") int assignPerMinute) {
+            @Value("${app.rate-limit.assign-per-minute:3}") int assignPerMinute,
+            @Value("${app.rate-limit.confirm-per-minute:20}") int confirmPerMinute,
+            @Value("${app.rate-limit.delete-participant-per-minute:10}") int deleteParticipantPerMinute,
+            @Value("${app.rate-limit.delete-game-per-minute:5}") int deleteGamePerMinute) {
         this.rateLimiter = rateLimiter;
         this.enabled = enabled;
         this.createGamesPerHour = createGamesPerHour;
         this.joinPerMinute = joinPerMinute;
         this.assignPerMinute = assignPerMinute;
-        log.info("Rate limits: enabled={}, createGames={}/h, join={}/min, assign={}/min",
-                enabled, createGamesPerHour, joinPerMinute, assignPerMinute);
+        this.confirmPerMinute = confirmPerMinute;
+        this.deleteParticipantPerMinute = deleteParticipantPerMinute;
+        this.deleteGamePerMinute = deleteGamePerMinute;
+        log.info("Rate limits: enabled={}, createGames={}/h, join={}/min, assign={}/min, "
+                        + "confirm={}/min, deleteParticipant={}/min, deleteGame={}/min",
+                enabled, createGamesPerHour, joinPerMinute, assignPerMinute,
+                confirmPerMinute, deleteParticipantPerMinute, deleteGamePerMinute);
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        if (!enabled || !"POST".equalsIgnoreCase(request.getMethod())) {
+        if (!enabled) {
             filterChain.doFilter(request, response);
             return;
         }
 
         String path = request.getRequestURI();
-        Limit limit = resolveLimit(path);
+        Limit limit = resolveLimit(request.getMethod(), path);
         if (limit == null) {
             filterChain.doFilter(request, response);
             return;
@@ -65,9 +78,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         String key = clientIp(request) + ":" + limit.name();
         if (!rateLimiter.tryAcquire(key, limit.maxRequests(), limit.window())) {
-            log.warn("Rate limit exceeded: rule={}, path={}, ip={}, maxRequests={}, windowSeconds={}",
-                    limit.name(), path, clientIp(request), limit.maxRequests(),
-                    limit.window().toSeconds());
+            log.warn("Rate limit exceeded: rule={}, method={}, path={}, ip={}, maxRequests={}, windowSeconds={}",
+                    limit.name(), request.getMethod(), path, clientIp(request),
+                    limit.maxRequests(), limit.window().toSeconds());
             response.setStatus(429);
             response.setContentType("application/json");
             response.setCharacterEncoding("UTF-8");
@@ -80,16 +93,32 @@ public class RateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private Limit resolveLimit(String path) {
-        if (path.matches("/api/games/?")) {
-            return new Limit("create-game", createGamesPerHour, CREATE_WINDOW);
+    private Limit resolveLimit(String method, String path) {
+        if ("POST".equalsIgnoreCase(method)) {
+            if (path.matches("/api/games/?")) {
+                return new Limit("create-game", createGamesPerHour, CREATE_WINDOW);
+            }
+            if (path.matches("/api/games/[^/]+/participants/?")) {
+                return new Limit("join-game", joinPerMinute, JOIN_WINDOW);
+            }
+            if (path.matches("/api/games/[^/]+/assign/?")) {
+                return new Limit("assign-game", assignPerMinute, ASSIGN_WINDOW);
+            }
+            if (path.matches("/api/participants/confirm/?")) {
+                return new Limit("confirm-participant", confirmPerMinute, CONFIRM_WINDOW);
+            }
         }
-        if (path.matches("/api/games/[^/]+/participants/?")) {
-            return new Limit("join-game", joinPerMinute, JOIN_WINDOW);
+
+        if ("DELETE".equalsIgnoreCase(method)) {
+            // Check the longer path first: it must not be treated as a game delete.
+            if (path.matches("/api/games/[^/]+/participants/[^/]+/?")) {
+                return new Limit("delete-participant", deleteParticipantPerMinute, DELETE_WINDOW);
+            }
+            if (path.matches("/api/games/[^/]+/?")) {
+                return new Limit("delete-game", deleteGamePerMinute, DELETE_WINDOW);
+            }
         }
-        if (path.matches("/api/games/[^/]+/assign/?")) {
-            return new Limit("assign-game", assignPerMinute, ASSIGN_WINDOW);
-        }
+
         return null;
     }
 

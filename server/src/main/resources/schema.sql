@@ -1,10 +1,16 @@
+-- Idempotent schema for a fresh database and for Supabase tables created by
+-- older versions. CREATE TABLE IF NOT EXISTS never adds columns to an existing
+-- table, so every later column is repeated as an ALTER TABLE ... IF NOT EXISTS.
 CREATE TABLE IF NOT EXISTS game (
     id VARCHAR(255) PRIMARY KEY,
     name VARCHAR(255),
     max_price DECIMAL(19, 2),
     exchange_date DATE,
-    assignments_done BOOLEAN DEFAULT false
+    assignments_done BOOLEAN DEFAULT false,
+    admin_password_hash VARCHAR(255)
 );
+
+ALTER TABLE game ADD COLUMN IF NOT EXISTS admin_password_hash VARCHAR(255);
 
 CREATE TABLE IF NOT EXISTS participant (
     id BIGSERIAL PRIMARY KEY,
@@ -13,9 +19,21 @@ CREATE TABLE IF NOT EXISTS participant (
     wish_list TEXT,
     assigned_to_email VARCHAR(255),
     email_sent BOOLEAN DEFAULT false,
+    confirmed BOOLEAN DEFAULT true,
+    confirmation_token VARCHAR(64),
+    confirmation_sent_at TIMESTAMP,
+    confirmation_token_expires_at TIMESTAMP,
     game_id VARCHAR(255),
     CONSTRAINT fk_game FOREIGN KEY (game_id) REFERENCES game(id) ON DELETE CASCADE
 );
 
+-- Existing rows predate double opt-in, so they stay confirmed. New joins set
+-- the flag to false explicitly from the application.
+ALTER TABLE participant ADD COLUMN IF NOT EXISTS confirmed BOOLEAN DEFAULT true;
+ALTER TABLE participant ADD COLUMN IF NOT EXISTS confirmation_token VARCHAR(64);
+ALTER TABLE participant ADD COLUMN IF NOT EXISTS confirmation_sent_at TIMESTAMP;
+ALTER TABLE participant ADD COLUMN IF NOT EXISTS confirmation_token_expires_at TIMESTAMP;
+
 CREATE INDEX IF NOT EXISTS idx_participant_game ON participant(game_id);
 CREATE INDEX IF NOT EXISTS idx_participant_email ON participant(email);
+CREATE INDEX IF NOT EXISTS idx_participant_confirmation_token ON participant(confirmation_token);
