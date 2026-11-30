@@ -469,6 +469,12 @@ input[type="date"].input::-webkit-calendar-picker-indicator {
   border: 1px solid rgba(102, 199, 154, 0.24);
 }
 
+.status-pill.confirmed {
+  color: #c8f2dc;
+  background: rgba(102, 199, 154, 0.1);
+  border: 1px solid rgba(102, 199, 154, 0.2);
+}
+
 .status-pill.pending {
   color: #f6d3a0;
   background: rgba(233, 203, 123, 0.1);

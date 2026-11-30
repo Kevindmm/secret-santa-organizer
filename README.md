@@ -40,7 +40,7 @@ The UI is a single page with two tabs:
 1. **Unirme**: sends `POST /api/games/{code}/participants` with the participant data and wishlist. It is the default tab, because most visitors arrive with a code. The participant stays pending until they open the confirmation link sent by email.
 2. **Crear intercambio**: sends `POST /api/games` with the name, budget, date and organizer password, then shows the generated share code.
 
-The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses and their confirmation state, and triggers the draw with `POST /api/games/{code}/assign`. The organizer password is sent in the `X-Game-Password` header for the draw and for deletions. The panel can also remove a participant or delete the whole game.
+The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and triggers the draw with `POST /api/games/{code}/assign`. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. The organizer password is sent in the `X-Game-Password` header for the draw and for deletions. The panel can also remove a participant or delete the whole game.
 
 The confirmation link from the email opens `/confirmar?token=...`. That page calls `POST /api/participants/confirm` and shows whether the address was verified, the link expired or the draw already happened.
 

@@ -88,9 +88,9 @@
             {participantName ? `¡Gracias, ${participantName}!` : '¡Gracias!'}
           </h1>
           <p class="state-lede">
-            Tu correo está confirmado{#if gameName}
-              y ya formas parte de <strong>{gameName}</strong>{/if}. Solo queda
-            esperar a que el organizador haga el sorteo.
+            Tu correo está confirmado{#if gameName}{' '}y ya formas parte de
+            <strong>{gameName}</strong>{/if}. Solo queda esperar a que el
+            organizador haga el sorteo.
           </p>
 
           {#if gameId}

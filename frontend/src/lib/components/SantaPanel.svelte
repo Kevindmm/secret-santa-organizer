@@ -8,6 +8,7 @@
     Info,
     KeyRound,
     Mail,
+    RefreshCw,
     Shuffle,
     Sparkles,
     Trash2,
@@ -312,6 +313,13 @@
     }
   }
 
+  // Refresh when the tab regains focus, so confirmations made meanwhile show up.
+  function handleWindowFocus() {
+    if (showAdminPanel && normalizedAdminCode.length >= 3 && !loadingParticipants) {
+      fetchParticipants(normalizedAdminCode);
+    }
+  }
+
   /**
    * The header has backdrop-filter, which creates a containing block for
    * position: fixed. Move the modal to the body so it anchors to the viewport.
@@ -344,7 +352,7 @@
   });
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window on:keydown={handleKeydown} on:focus={handleWindowFocus} />
 
 <!-- Admin trigger -->
 <button
@@ -495,11 +503,26 @@
                   Participantes
                 </h3>
 
-                {#if loadingParticipants}
-                  <span class="mini-spinner" aria-label="Cargando"></span>
-                {:else}
-                  <span class="chip chip-gold count-chip">{participants.length}</span>
-                {/if}
+                <div class="section-tools">
+                  {#if !loadingParticipants}
+                    <span class="chip chip-gold count-chip">{participants.length}</span>
+                  {/if}
+
+                  <button
+                    type="button"
+                    class="refresh-button"
+                    on:click={() => fetchParticipants(normalizedAdminCode)}
+                    disabled={loadingParticipants}
+                    aria-label="Actualizar participantes"
+                    title="Actualizar participantes"
+                  >
+                    {#if loadingParticipants}
+                      <span class="mini-spinner" aria-hidden="true"></span>
+                    {:else}
+                      <RefreshCw size={15} aria-hidden="true" />
+                    {/if}
+                  </button>
+                </div>
               </div>
 
               {#if loadingParticipants}
@@ -541,9 +564,9 @@
                           Asignado
                         </span>
                       {:else}
-                        <span class="status-pill pending">
-                          <Clock size={13} aria-hidden="true" />
-                          Pendiente
+                        <span class="status-pill confirmed">
+                          <Check size={13} aria-hidden="true" />
+                          Confirmado
                         </span>
                       {/if}
 
@@ -780,6 +803,41 @@
 
   .section-head h3 :global(svg) {
     color: var(--gold);
+  }
+
+  .section-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .refresh-button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease,
+      border-color 0.18s ease;
+  }
+
+  .refresh-button:disabled {
+    opacity: 0.6;
+  }
+
+  @media (hover: hover) {
+    .refresh-button:hover:not(:disabled) {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--line-strong);
+    }
   }
 
   .count-chip {
