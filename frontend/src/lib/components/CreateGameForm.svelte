@@ -563,6 +563,7 @@
     display: flex;
     align-items: center;
     gap: 0.7rem;
+    min-width: 0;
     padding: 0.65rem 0.75rem;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.07);
@@ -582,6 +583,7 @@
 
   .detail-copy {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     min-width: 0;
   }
@@ -595,6 +597,7 @@
   }
 
   .detail-copy strong {
+    max-width: 100%;
     overflow-wrap: anywhere;
     color: var(--text);
     font-size: 0.88rem;
