@@ -46,8 +46,16 @@
   /** @type {AbortController | undefined} */
   let participantsController;
   let participantsRequestId = 0;
-  let adminPassword = '';
-  let passwordLoadedFor = '';
+  /** @type {{ kind: 'participant', participant: Participant } | { kind: 'game' } | null} */
+  let deleteRequest = null;
+  let deletePassword = '';
+  /** @type {string | null} */
+  let deletePasswordError = null;
+  let validatingDelete = false;
+  let drawConfirmationOpen = false;
+  let drawConfirmation = '';
+  /** @type {string | null} */
+  let drawConfirmationError = null;
   /** @type {number | null} */
   let deletingParticipantId = null;
   let deletingGame = false;
@@ -100,11 +108,6 @@
     fetchParticipants(normalizedAdminCode);
   }
 
-  $: if (normalizedAdminCode !== passwordLoadedFor) {
-    passwordLoadedFor = normalizedAdminCode;
-    adminPassword = readStoredPassword(normalizedAdminCode);
-  }
-
   // Only confirmed participants enter the draw.
   $: confirmedParticipants = participants.filter((participant) => participant.confirmed !== false);
 
@@ -132,10 +135,6 @@
     }
   }
 
-  function adminHeaders() {
-    return { 'X-Game-Password': adminPassword };
-  }
-
   // Format email for display (partially masked)
   /** @param {string | undefined} email */
   function formatEmail(email) {
@@ -148,7 +147,39 @@
     return (name || '?').trim().charAt(0).toUpperCase() || '?';
   }
 
-  // Assign secret santas
+  function requestDrawConfirmation() {
+    if (confirmedParticipants.length < 3 || adminLoading) return;
+
+    deleteRequest = null;
+    deletePassword = '';
+    deletePasswordError = null;
+    drawConfirmationOpen = true;
+    drawConfirmation = '';
+    drawConfirmationError = null;
+    adminError = null;
+  }
+
+  function cancelDrawConfirmation() {
+    if (adminLoading) return;
+    drawConfirmationOpen = false;
+    drawConfirmation = '';
+    drawConfirmationError = null;
+  }
+
+  function confirmDraw() {
+    const answer = drawConfirmation.trim().toLowerCase();
+    if (answer !== 'confirmo' && answer !== 'acepto') {
+      drawConfirmationError = 'Confirmación incorrecta. Escribe CONFIRMO o ACEPTO.';
+      return;
+    }
+
+    drawConfirmationOpen = false;
+    drawConfirmation = '';
+    drawConfirmationError = null;
+    assignSecretSantas();
+  }
+
+  // Run the draw. The API no longer asks for the organizer password.
   async function assignSecretSantas() {
     if (!adminGameCode.trim()) {
       adminError = 'Ingresa el código del juego';
@@ -165,15 +196,12 @@
 
     try {
       const response = await fetch(`${API_URL}/api/games/${gameCode}/assign`, {
-        method: 'POST',
-        headers: adminHeaders()
+        method: 'POST'
       });
 
       if (!response.ok) {
         if (response.status === 404) {
           adminError = 'Juego no encontrado';
-        } else if (response.status === 403) {
-          adminError = 'Contraseña de organizador incorrecta.';
         } else if (response.status === 400) {
           adminError = 'Se necesitan al menos 3 participantes con el email confirmado';
         } else if (response.status === 409) {
@@ -185,8 +213,6 @@
         }
         return;
       }
-
-      storePassword(gameCode, adminPassword);
 
       const result = await response.json().catch(() => null);
       if (result && Number.isFinite(result.emailsDispatched) && Number.isFinite(result.participants)) {
@@ -225,8 +251,13 @@
     adminSuccess = false;
     participants = [];
     adminGameCode = '';
-    adminPassword = '';
-    passwordLoadedFor = '';
+    deleteRequest = null;
+    deletePassword = '';
+    deletePasswordError = null;
+    validatingDelete = false;
+    drawConfirmationOpen = false;
+    drawConfirmation = '';
+    drawConfirmationError = null;
     deletingParticipantId = null;
     deletingGame = false;
     loadingParticipants = false;
@@ -234,7 +265,6 @@
 
   /** @param {number} status */
   function deleteErrorMessage(status) {
-    if (status === 403) return 'Contraseña de organizador incorrecta.';
     if (status === 404) return 'El juego o el participante ya no existe.';
     if (status === 409) return 'El sorteo ya se hizo: no se puede eliminar nada.';
     if (status === 429) return 'Demasiados intentos. Espera un minuto.';
@@ -242,57 +272,104 @@
   }
 
   /** @param {Participant} participant */
-  async function removeParticipant(participant) {
+  function requestParticipantDelete(participant) {
+    if (!participant?.id || !normalizedAdminCode || participant.assigned) return;
+
+    adminError = null;
+    drawConfirmationOpen = false;
+    drawConfirmation = '';
+    drawConfirmationError = null;
+    deleteRequest = { kind: 'participant', participant };
+    deletePassword = readStoredPassword(normalizedAdminCode);
+    deletePasswordError = null;
+  }
+
+  function requestGameDelete() {
+    if (!normalizedAdminCode || deletingGame) return;
+
+    adminError = null;
+    drawConfirmationOpen = false;
+    drawConfirmation = '';
+    drawConfirmationError = null;
+    deleteRequest = { kind: 'game' };
+    deletePassword = readStoredPassword(normalizedAdminCode);
+    deletePasswordError = null;
+  }
+
+  function cancelDelete() {
+    if (validatingDelete) return;
+    deleteRequest = null;
+    deletePassword = '';
+    deletePasswordError = null;
+  }
+
+  async function submitDelete() {
+    if (!deleteRequest || !normalizedAdminCode) return;
+
+    const password = deletePassword;
+
+    if (deleteRequest.kind === 'participant') {
+      await deleteParticipant(deleteRequest.participant, password);
+    } else {
+      await deleteGame(password);
+    }
+  }
+
+  /** @param {Participant} participant @param {string} password */
+  async function deleteParticipant(participant, password) {
     if (!participant?.id || !normalizedAdminCode) return;
 
-    const label = participant.name ? `a ${participant.name}` : 'este participante';
-    if (!window.confirm(`¿Eliminar ${label}? Esta acción no se puede deshacer.`)) return;
-
+    validatingDelete = true;
     deletingParticipantId = participant.id;
     adminError = null;
+    deletePasswordError = null;
 
     try {
       const response = await fetch(
         `${API_URL}/api/games/${normalizedAdminCode}/participants/${participant.id}`,
-        { method: 'DELETE', headers: adminHeaders() }
+        { method: 'DELETE', headers: { 'X-Game-Password': password } }
       );
 
       if (!response.ok) {
-        adminError = deleteErrorMessage(response.status);
+        deletePasswordError =
+          response.status === 403
+            ? 'Contraseña incorrecta. Inténtalo de nuevo.'
+            : deleteErrorMessage(response.status);
         return;
       }
 
-      storePassword(normalizedAdminCode, adminPassword);
+      storePassword(normalizedAdminCode, password);
+      deleteRequest = null;
+      deletePassword = '';
       await fetchParticipants(normalizedAdminCode);
     } catch {
-      adminError = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+      deletePasswordError = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
     } finally {
       deletingParticipantId = null;
+      validatingDelete = false;
     }
   }
 
-  async function removeGame() {
+  /** @param {string} password */
+  async function deleteGame(password) {
     if (!normalizedAdminCode) return;
 
-    if (
-      !window.confirm(
-        `¿Eliminar el juego ${normalizedAdminCode} y todos sus participantes? Esta acción no se puede deshacer.`
-      )
-    ) {
-      return;
-    }
-
+    validatingDelete = true;
     deletingGame = true;
     adminError = null;
+    deletePasswordError = null;
 
     try {
       const response = await fetch(`${API_URL}/api/games/${normalizedAdminCode}`, {
         method: 'DELETE',
-        headers: adminHeaders()
+        headers: { 'X-Game-Password': password }
       });
 
       if (!response.ok) {
-        adminError = deleteErrorMessage(response.status);
+        deletePasswordError =
+          response.status === 403
+            ? 'Contraseña incorrecta. Inténtalo de nuevo.'
+            : deleteErrorMessage(response.status);
         return;
       }
 
@@ -300,17 +377,25 @@
       dispatch('deleted', { gameCode: normalizedAdminCode });
       closePanel();
     } catch {
-      adminError = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+      deletePasswordError = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
     } finally {
       deletingGame = false;
+      validatingDelete = false;
     }
   }
 
   /** @param {KeyboardEvent} event */
   function handleKeydown(event) {
-    if (event.key === 'Escape' && showAdminPanel) {
-      closePanel();
+    if (event.key !== 'Escape' || !showAdminPanel) return;
+    if (deleteRequest) {
+      cancelDelete();
+      return;
     }
+    if (drawConfirmationOpen) {
+      cancelDrawConfirmation();
+      return;
+    }
+    closePanel();
   }
 
   // Refresh when the tab regains focus, so confirmations made meanwhile show up.
@@ -318,6 +403,11 @@
     if (showAdminPanel && normalizedAdminCode.length >= 3 && !loadingParticipants) {
       fetchParticipants(normalizedAdminCode);
     }
+  }
+
+  /** @param {HTMLInputElement} node */
+  function focusOnMount(node) {
+    node.focus();
   }
 
   /**
@@ -382,7 +472,7 @@
         <div class="sheet-title">
           <p class="eyebrow">Sorteo</p>
           <h2 id="santa-title">Panel de Santa</h2>
-          <p class="sheet-subtitle">Asigna los amigos secretos de un intercambio.</p>
+          <p class="sheet-subtitle">Mira los participantes y haz el sorteo cuando estén todos.</p>
         </div>
 
         <button
@@ -474,26 +564,6 @@
             </p>
           </div>
 
-          <div class="field">
-            <label class="field-label" for="adminPassword">Contraseña de organizador</label>
-            <div class="input-wrap">
-              <KeyRound class="input-icon" size={18} aria-hidden="true" />
-              <input
-                id="adminPassword"
-                class="input"
-                type="password"
-                bind:value={adminPassword}
-                placeholder="La que elegiste al crear el juego"
-                maxlength="72"
-                autocomplete="current-password"
-                disabled={adminLoading || deletingGame}
-              />
-            </div>
-            <p class="field-hint">
-              Protege el sorteo y el borrado. Los juegos antiguos no la necesitan.
-            </p>
-          </div>
-
           <!-- Participants list -->
           {#if adminGameCode && adminGameCode.length >= 3}
             <section class="participants-section" aria-live="polite">
@@ -574,7 +644,7 @@
                         <button
                           type="button"
                           class="delete-participant"
-                          on:click={() => removeParticipant(participant)}
+                          on:click={() => requestParticipantDelete(participant)}
                           disabled={deletingParticipantId === participant.id || deletingGame}
                           aria-label={`Eliminar a ${participant.name || 'participante'}`}
                           title="Eliminar participante"
@@ -625,23 +695,77 @@
           </div>
 
           <div class="action-buttons">
-            <button
-              type="button"
-              class="btn btn-primary btn-block"
-              on:click={assignSecretSantas}
-              disabled={adminLoading ||
-                deletingGame ||
-                !adminGameCode.trim() ||
-                confirmedParticipants.length < 3}
-            >
-              {#if adminLoading}
-                <span class="spinner" aria-hidden="true"></span>
-                <span>Sorteando…</span>
-              {:else}
-                <Shuffle size={18} aria-hidden="true" />
-                <span>Hacer el sorteo</span>
-              {/if}
-            </button>
+            {#if drawConfirmationOpen}
+              <div class="draw-confirm" role="group" aria-label="Confirmar sorteo">
+                <p class="draw-confirm-title">¿Hacer el sorteo ahora?</p>
+                <p class="draw-confirm-copy">
+                  Escribe <strong>CONFIRMO</strong> o <strong>ACEPTO</strong> para
+                  continuar. Se enviarán los correos con las asignaciones.
+                </p>
+                <div class="input-wrap">
+                  <KeyRound class="input-icon" size={18} aria-hidden="true" />
+                  <input
+                    class="input"
+                    type="text"
+                    bind:value={drawConfirmation}
+                    on:input={() => (drawConfirmationError = null)}
+                    placeholder="CONFIRMO o ACEPTO"
+                    maxlength="20"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    disabled={adminLoading}
+                    aria-label="Confirma el sorteo escribiendo CONFIRMO o ACEPTO"
+                    use:focusOnMount
+                  />
+                </div>
+                {#if drawConfirmationError}
+                  <p class="inline-error" role="alert">{drawConfirmationError}</p>
+                {/if}
+                <div class="confirm-actions">
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    on:click={cancelDrawConfirmation}
+                    disabled={adminLoading}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    on:click={confirmDraw}
+                    disabled={adminLoading}
+                  >
+                    {#if adminLoading}
+                      <span class="spinner" aria-hidden="true"></span>
+                      <span>Sorteando…</span>
+                    {:else}
+                      <Shuffle size={17} aria-hidden="true" />
+                      <span>Sortear</span>
+                    {/if}
+                  </button>
+                </div>
+              </div>
+            {:else}
+              <button
+                type="button"
+                class="btn btn-primary btn-block"
+                on:click={requestDrawConfirmation}
+                disabled={adminLoading ||
+                  deletingGame ||
+                  !adminGameCode.trim() ||
+                  confirmedParticipants.length < 3}
+              >
+                {#if adminLoading}
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span>Sorteando…</span>
+                {:else}
+                  <Shuffle size={18} aria-hidden="true" />
+                  <span>Hacer el sorteo</span>
+                {/if}
+              </button>
+            {/if}
 
             <button
               type="button"
@@ -662,7 +786,7 @@
               <button
                 type="button"
                 class="delete-game-btn"
-                on:click={removeGame}
+                on:click={requestGameDelete}
                 disabled={adminLoading || deletingGame}
               >
                 {#if deletingGame}
@@ -678,6 +802,75 @@
         </div>
       {/if}
     </div>
+
+    {#if deleteRequest}
+      <div class="password-gate" role="presentation" on:click|self={cancelDelete}>
+        <form
+          class="password-gate-card"
+          on:submit|preventDefault={submitDelete}
+          aria-labelledby="delete-gate-title"
+        >
+          <span class="gate-mark" aria-hidden="true">
+            <KeyRound size={22} strokeWidth={2} />
+          </span>
+          <h3 id="delete-gate-title">Confirma con tu contraseña</h3>
+          <p class="gate-copy">
+            {#if deleteRequest.kind === 'participant'}
+              Vas a eliminar a
+              <strong>{deleteRequest.participant.name || 'este participante'}</strong>.
+              Esta acción no se puede deshacer.
+            {:else}
+              Vas a eliminar el juego <strong>{normalizedAdminCode}</strong> y todos
+              sus participantes. Esta acción no se puede deshacer.
+            {/if}
+          </p>
+
+          <div class="field">
+            <label class="field-label" for="deletePassword">Contraseña de organizador</label>
+            <div class="input-wrap">
+              <KeyRound class="input-icon" size={18} aria-hidden="true" />
+              <input
+                id="deletePassword"
+                class="input"
+                type="password"
+                bind:value={deletePassword}
+                on:input={() => (deletePasswordError = null)}
+                maxlength="72"
+                autocomplete="current-password"
+                disabled={validatingDelete}
+                use:focusOnMount
+              />
+            </div>
+            <p class="field-hint">
+              Los juegos creados antes de esta función pueden dejarla vacía.
+            </p>
+            {#if deletePasswordError}
+              <p class="inline-error" role="alert">{deletePasswordError}</p>
+            {/if}
+          </div>
+
+          <div class="confirm-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              on:click={cancelDelete}
+              disabled={validatingDelete}
+            >
+              Cancelar
+            </button>
+            <button type="submit" class="delete-confirm-btn" disabled={validatingDelete}>
+              {#if validatingDelete}
+                <span class="mini-spinner" aria-hidden="true"></span>
+                Eliminando…
+              {:else}
+                <Trash2 size={15} aria-hidden="true" />
+                Eliminar
+              {/if}
+            </button>
+          </div>
+        </form>
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -1083,6 +1276,137 @@
   .action-buttons {
     display: grid;
     gap: 0.6rem;
+  }
+
+  .draw-confirm {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.85rem;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(233, 203, 123, 0.22);
+    border-radius: 16px;
+  }
+
+  .draw-confirm-title {
+    margin: 0;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+
+  .draw-confirm-copy {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .draw-confirm-copy strong {
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  .inline-error {
+    margin: 0.35rem 0 0;
+    color: #ffc9c5;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
+  }
+
+  .confirm-actions .btn {
+    min-height: 46px;
+    padding-inline: 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  /* Contraseña para borrar ---------------------------------- */
+
+  .password-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgba(3, 9, 6, 0.78);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    animation: fade-in 0.18s ease backwards;
+  }
+
+  .password-gate-card {
+    width: 100%;
+    max-width: 390px;
+    padding: 1.25rem;
+    background: linear-gradient(180deg, #15382a 0%, #0a1c13 100%);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.6);
+    animation: pop-in 0.22s var(--ease-out) both;
+  }
+
+  .gate-mark {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 0.75rem;
+    color: var(--gold);
+    background: var(--gold-soft);
+    border: 1px solid rgba(233, 203, 123, 0.28);
+    border-radius: 14px;
+  }
+
+  .password-gate-card h3 {
+    margin: 0 0 0.35rem;
+    color: var(--text);
+    font-size: 1.12rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+  }
+
+  .gate-copy {
+    margin: 0 0 0.9rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  .gate-copy strong {
+    color: var(--text-soft);
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+
+  .delete-confirm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 46px;
+    padding: 0.55rem 0.8rem;
+    color: #ffe0dc;
+    background: rgba(240, 122, 116, 0.16);
+    border: 1px solid rgba(240, 122, 116, 0.34);
+    border-radius: var(--radius-md);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .delete-confirm-btn:disabled {
+    opacity: 0.6;
+  }
+
+  @media (hover: hover) {
+    .delete-confirm-btn:hover:not(:disabled) {
+      background: rgba(240, 122, 116, 0.24);
+    }
   }
 
   .danger-zone {

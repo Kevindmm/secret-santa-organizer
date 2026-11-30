@@ -200,15 +200,13 @@ public class GameService {
     }
 
     @Transactional
-    public AssignmentResult assignSecretSantas(String gameId, String adminPassword) {
+    public AssignmentResult assignSecretSantas(String gameId) {
         String gameCode = normalizeGameCode(gameId);
         long startedAt = System.nanoTime();
         log.info("Assigning Secret Santas for game: {}", gameCode);
 
         Game game = gameRepo.findById(gameCode)
                 .orElseThrow(() -> new GameNotFoundException(gameCode));
-
-        requireAdmin(game, adminPassword);
 
         if (game.isAssignmentsDone()) {
             log.warn("Draw rejected: game {} was already drawn", gameCode);

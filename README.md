@@ -2,7 +2,7 @@
 
 Full-stack application for organizing Secret Santa gift exchanges. A game is created with a budget and a date, participants join with a share code, and the backend performs a fair random draw and emails each participant their assigned person.
 
-There are no user accounts: the game code is the only way into a game, plus an organizer password chosen at creation that protects the draw and deletions. The project is split into a SvelteKit frontend and a Spring Boot API, with PostgreSQL as the database.
+There are no user accounts: the game code is the only way into a game, and an organizer password chosen at creation protects deletions. Running the draw asks for a typed confirmation in the UI. The project is split into a SvelteKit frontend and a Spring Boot API, with PostgreSQL as the database.
 
 ## Live demo
 
@@ -40,7 +40,7 @@ The UI is a single page with two tabs:
 1. **Unirme**: sends `POST /api/games/{code}/participants` with the participant data and wishlist. It is the default tab, because most visitors arrive with a code. The participant stays pending until they open the confirmation link sent by email.
 2. **Crear intercambio**: sends `POST /api/games` with the name, budget, date and organizer password, then shows the generated share code.
 
-The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and triggers the draw with `POST /api/games/{code}/assign`. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. The organizer password is sent in the `X-Game-Password` header for the draw and for deletions. The panel can also remove a participant or delete the whole game.
+The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and runs the draw with `POST /api/games/{code}/assign`. Listing participants and running the draw need only the game code. Before drawing, the panel asks the organizer to type `CONFIRMO` or `ACEPTO` as a safety check. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. The organizer password is only requested when removing a participant or deleting the whole game, and it is sent in the `X-Game-Password` header.
 
 The confirmation link from the email opens `/confirmar?token=...`. That page calls `POST /api/participants/confirm` and shows whether the address was verified, the link expired or the draw already happened.
 
@@ -67,13 +67,12 @@ controller -> service -> repository -> PostgreSQL
 
 Every new game is created with a password chosen by its creator (6 to 72 characters). Only a BCrypt hash is stored in `game.admin_password_hash`; the plain password never reaches the database or the logs. The creator's browser remembers it in `localStorage`, but it is never shown by the API, so other organizers must receive it separately.
 
-The password is required in the `X-Game-Password` header for:
+The password is required in the `X-Game-Password` header only for deletions:
 
-- running the draw: `POST /api/games/{gameId}/assign`;
 - removing a participant: `DELETE /api/games/{gameId}/participants/{participantId}`;
 - deleting the game: `DELETE /api/games/{gameId}`.
 
-Joining, listing participants and confirming an email do not need it. A wrong or missing password returns `403` with `{"error":"La contraseña de organizador no es correcta."}`.
+Joining, listing participants, confirming an email and running the draw do not need it. The draw asks for a written confirmation in the UI instead (`CONFIRMO` or `ACEPTO`, case-insensitive), but the API itself does not check the organizer password. A wrong or missing password on a deletion returns `403` with `{"error":"La contraseña de organizador no es correcta."}`.
 
 Games created before this feature have `admin_password_hash = null`. They keep working exactly as before, without a password, so an upgrade does not lock anyone out of an existing game.
 
@@ -128,7 +127,7 @@ Without credentials, local runs simply skip delivery: the draw succeeds and the 
 | `POST` | `/api/games/{gameId}/participants` | Join a game; starts the email confirmation |
 | `POST` | `/api/participants/confirm` | Confirm an address with the token from the email |
 | `GET` | `/api/games/{gameCode}/participants` | List participants with masked emails and confirmation state |
-| `POST` | `/api/games/{gameId}/assign` | Run the draw and return how many emails Brevo accepted (`emailsDispatched`) out of `participants` (`X-Game-Password` required on protected games) |
+| `POST` | `/api/games/{gameId}/assign` | Run the draw and return how many emails Brevo accepted (`emailsDispatched`) out of `participants` |
 | `DELETE` | `/api/games/{gameId}/participants/{participantId}` | Remove a participant before the draw (`X-Game-Password` required) |
 | `DELETE` | `/api/games/{gameId}` | Delete a game and all its participants (`X-Game-Password` required) |
 
@@ -255,7 +254,7 @@ This starts PostgreSQL and the Spring Boot API on `http://localhost:8080`. The f
 | The UI shows no participants | The frontend points to Render; check `PUBLIC_API_URL` in `frontend/.env` |
 | CORS error in the browser | The frontend origin is not allowed in `CorsWebConfig`; localhost is allowed by default |
 | Draw returns `emailsDispatched: 0` | `MAIL_FROM` or `BREVO_API_KEY` is missing or invalid; the startup log explains which one |
-| Draw or deletion returns HTTP 403 | The organizer password is missing or wrong; legacy games without a password never return 403 |
+| Deletion returns HTTP 403 | The organizer password is missing or wrong; legacy games without a password never return 403 |
 | Confirmation link says it expired | Tokens last 48 hours; join again to receive a new one |
 | Draw returns HTTP 409 | The game was already drawn; create a new game to test again |
 
@@ -294,7 +293,7 @@ Secrets such as `MAIL_FROM` and `BREVO_API_KEY` are read from environment variab
 
 ## Design decisions and limitations
 
-- There are no user accounts. A game code lets anyone join or list participants; the organizer password, chosen at creation, is required to run the draw or delete data. Anyone who receives that password can administer the game, so share it privately.
+- There are no user accounts. A game code lets anyone join, list participants or run the draw; the organizer password, chosen at creation, is required only to delete data. Anyone who receives the password can delete the game or its participants, so share it privately. The draw relies on the UI's typed confirmation as a guard against accidental clicks, not as an authorization check.
 - Confirmation tokens are single-purpose, random and expire after 48 hours. They are stored as plain values so the emailed link can be resolved with one indexed lookup; they cannot be used to read participant data.
 - Emails are verified with a free double opt-in: only addresses that open the emailed link enter the draw. This proves access to the mailbox without depending on a paid validation API.
 - Rate limits are stored in memory, so they reset when the backend restarts and are not shared between multiple instances.

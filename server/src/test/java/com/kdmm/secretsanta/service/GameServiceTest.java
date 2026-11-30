@@ -102,7 +102,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        gameService.assignSecretSantas(GAME_ID, null);
+        gameService.assignSecretSantas(GAME_ID);
 
         Set<String> receivers = new HashSet<>();
         for (Participant giver : participants) {
@@ -138,7 +138,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        gameService.assignSecretSantas(GAME_ID, null);
+        gameService.assignSecretSantas(GAME_ID);
 
         Set<String> receivers = participants.stream()
                 .map(Participant::getAssignedToEmail)
@@ -165,7 +165,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, null);
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
 
         assertEquals(3, result.emailsDispatched());
         assertEquals(3, result.participants());
@@ -186,7 +186,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(false));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, null);
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
 
         assertEquals(0, result.emailsDispatched());
         assertEquals(3, result.participants());
@@ -200,7 +200,7 @@ class GameServiceTest {
         when(gameRepo.findById(GAME_ID)).thenReturn(Optional.of(game));
 
         assertThrows(AlreadyAssignedException.class,
-                () -> gameService.assignSecretSantas(GAME_ID, null));
+                () -> gameService.assignSecretSantas(GAME_ID));
 
         verify(participantRepo, never()).findByGameId(any());
         verifyNoInteractions(emailService);
@@ -217,7 +217,7 @@ class GameServiceTest {
         ));
 
         assertThrows(InsufficientParticipantsException.class,
-                () -> gameService.assignSecretSantas(GAME_ID, null));
+                () -> gameService.assignSecretSantas(GAME_ID));
 
         verifyNoInteractions(emailService);
     }
@@ -239,7 +239,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, null);
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
 
         assertEquals(3, result.participants());
         assertEquals(3, result.emailsDispatched());
@@ -260,7 +260,7 @@ class GameServiceTest {
         ));
 
         assertThrows(InsufficientParticipantsException.class,
-                () -> gameService.assignSecretSantas(GAME_ID, null));
+                () -> gameService.assignSecretSantas(GAME_ID));
 
         verifyNoInteractions(emailService);
     }
@@ -271,27 +271,12 @@ class GameServiceTest {
         when(gameRepo.findById(GAME_ID)).thenReturn(Optional.empty());
 
         assertThrows(GameNotFoundException.class,
-                () -> gameService.assignSecretSantas(GAME_ID, null));
+                () -> gameService.assignSecretSantas(GAME_ID));
     }
 
     @Test
-    @DisplayName("Sortear exige la contraseña correcta en un juego protegido")
-    void assignSecretSantas_rejectsMissingOrWrongPassword() {
-        Game game = protectedGame(GAME_ID, false);
-        when(gameRepo.findById(GAME_ID)).thenReturn(Optional.of(game));
-
-        assertThrows(InvalidGamePasswordException.class,
-                () -> gameService.assignSecretSantas(GAME_ID, null));
-        assertThrows(InvalidGamePasswordException.class,
-                () -> gameService.assignSecretSantas(GAME_ID, "no-es-la-buena"));
-
-        verify(participantRepo, never()).findByGameId(any());
-        verifyNoInteractions(emailService);
-    }
-
-    @Test
-    @DisplayName("La contraseña correcta permite sortear")
-    void assignSecretSantas_acceptsTheOrganizerPassword() {
+    @DisplayName("Sortear no exige la contraseña del organizador")
+    void assignSecretSantas_doesNotRequirePassword() {
         Game game = protectedGame(GAME_ID, false);
         List<Participant> participants = List.of(
                 participant(1L, "ana@test.com"),
@@ -304,7 +289,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, ADMIN_PASSWORD);
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
 
         assertEquals(3, result.participants());
         assertTrue(game.isAssignmentsDone());
@@ -323,7 +308,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, null);
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
 
         assertEquals(3, result.participants());
     }

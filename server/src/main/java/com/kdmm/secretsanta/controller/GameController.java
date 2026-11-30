@@ -48,10 +48,8 @@ public class GameController {
     }
 
     @PostMapping("/{gameId}/assign")
-    public ResponseEntity<AssignmentResult> assignSecretSantas(
-            @PathVariable String gameId,
-            @RequestHeader(value = GAME_PASSWORD_HEADER, required = false) String adminPassword) {
-        return ResponseEntity.ok(gameService.assignSecretSantas(gameId, adminPassword));
+    public ResponseEntity<AssignmentResult> assignSecretSantas(@PathVariable String gameId) {
+        return ResponseEntity.ok(gameService.assignSecretSantas(gameId));
     }
 
     @GetMapping("/{gameCode}/participants")
