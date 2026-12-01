@@ -9,7 +9,6 @@ public class CorsWebConfig implements WebMvcConfigurer {
 
     private static final String[] ALLOWED_ORIGIN_PATTERNS = {
             "https://secret-santa-organizer*.vercel.app",
-            "https://*.vercel.app",
             "http://localhost:*"
     };
 

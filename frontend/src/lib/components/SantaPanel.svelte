@@ -168,8 +168,8 @@
 
   function confirmDraw() {
     const answer = drawConfirmation.trim().toLowerCase();
-    if (answer !== 'confirmo' && answer !== 'acepto') {
-      drawConfirmationError = 'Confirmación incorrecta. Escribe CONFIRMO o ACEPTO.';
+    if (answer !== 'confirmo') {
+      drawConfirmationError = 'Confirmación incorrecta. Escribe CONFIRMO.';
       return;
     }
 
@@ -699,8 +699,8 @@
               <div class="draw-confirm" role="group" aria-label="Confirmar sorteo">
                 <p class="draw-confirm-title">¿Hacer el sorteo ahora?</p>
                 <p class="draw-confirm-copy">
-                  Escribe <strong>CONFIRMO</strong> o <strong>ACEPTO</strong> para
-                  continuar. Se enviarán los correos con las asignaciones.
+                  Escribe <strong>CONFIRMO</strong> para continuar. Se enviarán los
+                  correos con las asignaciones.
                 </p>
                 <div class="input-wrap">
                   <KeyRound class="input-icon" size={18} aria-hidden="true" />
@@ -709,13 +709,13 @@
                     type="text"
                     bind:value={drawConfirmation}
                     on:input={() => (drawConfirmationError = null)}
-                    placeholder="CONFIRMO o ACEPTO"
+                    placeholder="CONFIRMO"
                     maxlength="20"
                     autocomplete="off"
                     autocapitalize="characters"
                     spellcheck="false"
                     disabled={adminLoading}
-                    aria-label="Confirma el sorteo escribiendo CONFIRMO o ACEPTO"
+                    aria-label="Confirma el sorteo escribiendo CONFIRMO"
                     use:focusOnMount
                   />
                 </div>

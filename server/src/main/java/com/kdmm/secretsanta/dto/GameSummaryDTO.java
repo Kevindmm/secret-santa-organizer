@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record GameSummaryDTO(
-        String gameId,
         String name,
         BigDecimal maxPrice,
         LocalDate exchangeDate,

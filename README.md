@@ -40,7 +40,7 @@ The UI is a single page with two tabs:
 1. **Unirme**: sends `POST /api/games/{code}/participants` with the participant data and wishlist. It is the default tab, because most visitors arrive with a code. The participant stays pending until they open the confirmation link sent by email.
 2. **Crear intercambio**: sends `POST /api/games` with the name, budget, date and organizer password, then shows the generated share code.
 
-The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and runs the draw with `POST /api/games/{code}/assign`. Listing participants and running the draw need only the game code. Before drawing, the panel asks the organizer to type `CONFIRMO` or `ACEPTO` as a safety check. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. The organizer password is only requested when removing a participant or deleting the whole game, and it is sent in the `X-Game-Password` header.
+The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and runs the draw with `POST /api/games/{code}/assign`. Listing participants and running the draw need only the game code. Before drawing, the panel asks the organizer to type `CONFIRMO` as a safety check. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. The organizer password is only requested when removing a participant or deleting the whole game, and it is sent in the `X-Game-Password` header.
 
 The confirmation link from the email opens `/confirmar?token=...`. That page calls `POST /api/participants/confirm` and shows whether the address was verified, the link expired or the draw already happened.
 
@@ -72,7 +72,7 @@ The password is required in the `X-Game-Password` header only for deletions:
 - removing a participant: `DELETE /api/games/{gameId}/participants/{participantId}`;
 - deleting the game: `DELETE /api/games/{gameId}`.
 
-Joining, listing participants, confirming an email and running the draw do not need it. The draw asks for a written confirmation in the UI instead (`CONFIRMO` or `ACEPTO`, case-insensitive), but the API itself does not check the organizer password. A wrong or missing password on a deletion returns `403` with `{"error":"La contraseña de organizador no es correcta."}`.
+Joining, listing participants, confirming an email and running the draw do not need it. The draw asks for a written confirmation in the UI instead (`CONFIRMO`, case-insensitive), but the API itself does not check the organizer password. A wrong or missing password on a deletion returns `403` with `{"error":"La contraseña de organizador no es correcta."}`.
 
 Games created before this feature have `admin_password_hash = null`. They keep working exactly as before, without a password, so an upgrade does not lock anyone out of an existing game.
 
@@ -122,7 +122,7 @@ Without credentials, local runs simply skip delivery: the draw succeeds and the 
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/api/games` | List games with budget, date, participant count and status |
+| `GET` | `/api/games` | List aggregate game stats (no game codes) |
 | `POST` | `/api/games` | Create a game with its organizer password and return the share code |
 | `POST` | `/api/games/{gameId}/participants` | Join a game; starts the email confirmation |
 | `POST` | `/api/participants/confirm` | Confirm an address with the token from the email |
@@ -297,7 +297,7 @@ Secrets such as `MAIL_FROM` and `BREVO_API_KEY` are read from environment variab
 - Confirmation tokens are single-purpose, random and expire after 48 hours. They are stored as plain values so the emailed link can be resolved with one indexed lookup; they cannot be used to read participant data.
 - Emails are verified with a free double opt-in: only addresses that open the emailed link enter the draw. This proves access to the mailbox without depending on a paid validation API.
 - Rate limits are stored in memory, so they reset when the backend restarts and are not shared between multiple instances.
-- `GET /api/games` lists every game. This is acceptable for the current scope but should be restricted if the application becomes multi-tenant.
+- `GET /api/games` lists game summaries without the share code, so it cannot be used to discover games to draw. The code is only returned when a game is created. This is acceptable for the current scope; a multi-tenant deployment should still restrict the endpoint.
 - A database unique constraint on `(game_id, email)` is not yet defined; duplicate checks are performed in the service layer.
 
 ## License

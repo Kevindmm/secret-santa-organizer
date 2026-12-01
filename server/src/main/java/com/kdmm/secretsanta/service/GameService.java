@@ -352,7 +352,6 @@ public class GameService {
 
         return gameRepo.findAll().stream()
                 .map(game -> new GameSummaryDTO(
-                        game.getId(),
                         game.getName(),
                         game.getMaxPrice(),
                         game.getExchangeDate(),

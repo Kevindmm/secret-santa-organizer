@@ -360,7 +360,6 @@ class GameServiceTest {
         assertEquals(2, summaries.size());
 
         GameSummaryDTO firstSummary = summaries.get(0);
-        assertEquals("AAA11111", firstSummary.gameId());
         assertEquals("Navidad en casa", firstSummary.name());
         assertEquals(0, firstSummary.maxPrice().compareTo(new BigDecimal("50")));
         assertEquals(EXCHANGE_DATE, firstSummary.exchangeDate());
@@ -368,7 +367,6 @@ class GameServiceTest {
         assertFalse(firstSummary.assignmentsDone());
 
         GameSummaryDTO secondSummary = summaries.get(1);
-        assertEquals("BBB22222", secondSummary.gameId());
         assertEquals(0, secondSummary.participantCount());
         assertTrue(secondSummary.assignmentsDone());
     }
