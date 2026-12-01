@@ -3,9 +3,8 @@ package com.kdmm.secretsanta.service;
 import com.kdmm.secretsanta.dto.AssignmentResult;
 import com.kdmm.secretsanta.dto.ConfirmationResult;
 import com.kdmm.secretsanta.dto.GameJoinStats;
-import com.kdmm.secretsanta.dto.GameParticipantCount;
 import com.kdmm.secretsanta.dto.GameRequest;
-import com.kdmm.secretsanta.dto.GameSummaryDTO;
+import com.kdmm.secretsanta.dto.GameStatsDTO;
 import com.kdmm.secretsanta.dto.JoinResult;
 import com.kdmm.secretsanta.dto.ParticipantDTO;
 import com.kdmm.secretsanta.dto.ParticipantRequest;
@@ -26,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -342,33 +342,19 @@ class GameServiceTest {
     }
 
     // ---------------------------------------------------------------
-    // List games
+    // Global stats
     // ---------------------------------------------------------------
 
     @Test
-    @DisplayName("getAllGames devuelve el resumen de cada juego con su número de participantes")
-    void getAllGames_returnsSummaryForEveryGame() {
-        Game first = game("AAA11111", false);
-        Game second = game("BBB22222", true);
+    @DisplayName("getStats devuelve solo los totales globales")
+    void getStats_returnsOnlyGlobalCounts() {
+        when(gameRepo.count()).thenReturn(7L);
+        when(participantRepo.count()).thenReturn(23L);
 
-        when(gameRepo.findAll()).thenReturn(List.of(first, second));
-        when(participantRepo.countGroupedByGame()).thenReturn(List.of(
-                new GameParticipantCount("AAA11111", 4L)));
+        GameStatsDTO stats = gameService.getStats();
 
-        List<GameSummaryDTO> summaries = gameService.getAllGames();
-
-        assertEquals(2, summaries.size());
-
-        GameSummaryDTO firstSummary = summaries.get(0);
-        assertEquals("Navidad en casa", firstSummary.name());
-        assertEquals(0, firstSummary.maxPrice().compareTo(new BigDecimal("50")));
-        assertEquals(EXCHANGE_DATE, firstSummary.exchangeDate());
-        assertEquals(4, firstSummary.participantCount());
-        assertFalse(firstSummary.assignmentsDone());
-
-        GameSummaryDTO secondSummary = summaries.get(1);
-        assertEquals(0, secondSummary.participantCount());
-        assertTrue(secondSummary.assignmentsDone());
+        assertEquals(7, stats.games());
+        assertEquals(23, stats.participants());
     }
 
     @Test
@@ -568,6 +554,23 @@ class GameServiceTest {
                 () -> gameService.addParticipant(GAME_ID, request));
 
         verify(participantRepo, never()).save(any(Participant.class));
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
+    @DisplayName("Una carrera al unirse devuelve ALREADY_PENDING en vez de un 500")
+    void addParticipant_handlesConcurrentDuplicateInsert() {
+        Game game = game(GAME_ID, false);
+        when(gameRepo.findJoinStats(GAME_ID, "ana@test.com"))
+                .thenReturn(Optional.of(joinStats(false, 0, 0, 0)));
+        when(gameRepo.getReferenceById(GAME_ID)).thenReturn(game);
+        when(participantRepo.save(any(Participant.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate email"));
+
+        JoinResult result = gameService.addParticipant(GAME_ID,
+                new ParticipantRequest("Ana", "ana@test.com", null));
+
+        assertEquals(JoinResult.Outcome.ALREADY_PENDING, result.outcome());
         verifyNoInteractions(emailService);
     }
 

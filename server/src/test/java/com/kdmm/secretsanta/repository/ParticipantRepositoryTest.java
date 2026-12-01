@@ -1,21 +1,17 @@
 package com.kdmm.secretsanta.repository;
 
-import com.kdmm.secretsanta.dto.GameParticipantCount;
 import com.kdmm.secretsanta.model.Game;
 import com.kdmm.secretsanta.model.Participant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.dao.DataIntegrityViolationException;
 
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Runs the custom queries against H2 (PostgreSQL compatibility mode) so a
- * broken JPQL statement fails here instead of at runtime.
+ * Runs the custom queries and constraints against H2 (PostgreSQL
+ * compatibility mode) so a broken mapping fails here instead of at runtime.
  */
 @DataJpaTest
 class ParticipantRepositoryTest {
@@ -27,25 +23,16 @@ class ParticipantRepositoryTest {
     private GameRepository gameRepo;
 
     @Test
-    void countGroupedByGame_returnsCountPerGameInOneQuery() {
+    void uniqueConstraint_blocksDuplicateEmailInTheSameGame() {
         Game first = gameRepo.save(game("AAA11111"));
         Game second = gameRepo.save(game("BBB22222"));
-        gameRepo.save(game("CCC33333"));
 
-        participantRepo.save(participant(first, "ana@test.com"));
-        participantRepo.save(participant(first, "bruno@test.com"));
-        participantRepo.save(participant(second, "carla@test.com"));
-        participantRepo.flush();
+        participantRepo.saveAndFlush(participant(first, "ana@test.com"));
+        // The same address may join a different exchange.
+        participantRepo.saveAndFlush(participant(second, "ana@test.com"));
 
-        Map<String, Long> counts = participantRepo.countGroupedByGame().stream()
-                .collect(Collectors.toMap(
-                        GameParticipantCount::gameId,
-                        GameParticipantCount::total));
-
-        assertEquals(2L, counts.get("AAA11111"));
-        assertEquals(1L, counts.get("BBB22222"));
-        // Games without participants are absent; the service defaults them to 0.
-        assertFalse(counts.containsKey("CCC33333"));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> participantRepo.saveAndFlush(participant(first, "ana@test.com")));
     }
 
     private static Game game(String id) {

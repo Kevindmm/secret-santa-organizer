@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
+@Table(uniqueConstraints = @UniqueConstraint(
+        name = "ux_participant_game_email",
+        columnNames = {"game_id", "email"}))
 public class Participant {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

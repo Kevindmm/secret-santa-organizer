@@ -128,7 +128,7 @@ Without credentials, local runs simply skip delivery: the draw succeeds and the 
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/api/games` | List aggregate game stats (no game codes) |
+| `GET` | `/api/games` | Global totals only: number of games and participants |
 | `POST` | `/api/games` | Create a game with its organizer password and return the share code |
 | `POST` | `/api/games/{gameId}/participants` | Join a game; starts the email confirmation |
 | `POST` | `/api/participants/confirm` | Confirm an address with the token from the email |
@@ -302,9 +302,9 @@ Secrets such as `MAIL_FROM` and `BREVO_API_KEY` are read from environment variab
 - There are no user accounts. A game code lets anyone join, list participants or run the draw; the organizer password, chosen at creation, is required only to delete data. Anyone who receives the password can delete the game or its participants, so share it privately. The draw relies on the UI's typed confirmation as a guard against accidental clicks, not as an authorization check.
 - Confirmation tokens are single-purpose, random and expire after 48 hours. They are stored as plain values so the emailed link can be resolved with one indexed lookup; they cannot be used to read participant data.
 - Emails are verified with a free double opt-in: only addresses that open the emailed link enter the draw. This proves access to the mailbox without depending on a paid validation API.
-- Rate limits are stored in memory, so they reset when the backend restarts and are not shared between multiple instances.
-- `GET /api/games` lists game summaries without the share code, so it cannot be used to discover games to draw. The code is only returned when a game is created. This is acceptable for the current scope; a multi-tenant deployment should still restrict the endpoint.
-- A database unique constraint on `(game_id, email)` is not yet defined; duplicate checks are performed in the service layer.
+- Rate limits are stored in memory, so they reset when the backend restarts and are not shared between multiple instances. This is acceptable for the current single-instance deployment; a shared store such as Redis is the natural next step if Render scales out.
+- `GET /api/games` returns only global totals (number of games and participants), with no names, dates, statuses or share codes. It therefore cannot be used to enumerate or draw games.
+- `(game_id, email)` is unique at the database level (`ux_participant_game_email`), so two simultaneous joins cannot create duplicate rows. If the unique index rejects a concurrent insert, the API answers `ALREADY_PENDING` instead of failing with a 500.
 
 ## License
 

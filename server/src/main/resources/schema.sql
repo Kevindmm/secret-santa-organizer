@@ -37,3 +37,9 @@ ALTER TABLE participant ADD COLUMN IF NOT EXISTS confirmation_token_expires_at T
 CREATE INDEX IF NOT EXISTS idx_participant_game ON participant(game_id);
 CREATE INDEX IF NOT EXISTS idx_participant_email ON participant(email);
 CREATE INDEX IF NOT EXISTS idx_participant_confirmation_token ON participant(confirmation_token);
+
+-- One row per address and game. Emails are normalized to lowercase before
+-- insertion, so the plain columns are enough. This also closes the race where
+-- two simultaneous joins both pass the service-level duplicate check.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_participant_game_email
+    ON participant(game_id, email);

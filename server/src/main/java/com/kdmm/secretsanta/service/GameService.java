@@ -3,9 +3,8 @@ package com.kdmm.secretsanta.service;
 import com.kdmm.secretsanta.dto.AssignmentResult;
 import com.kdmm.secretsanta.dto.ConfirmationResult;
 import com.kdmm.secretsanta.dto.GameJoinStats;
-import com.kdmm.secretsanta.dto.GameParticipantCount;
 import com.kdmm.secretsanta.dto.GameRequest;
-import com.kdmm.secretsanta.dto.GameSummaryDTO;
+import com.kdmm.secretsanta.dto.GameStatsDTO;
 import com.kdmm.secretsanta.dto.JoinResult;
 import com.kdmm.secretsanta.dto.ParticipantDTO;
 import com.kdmm.secretsanta.dto.ParticipantRequest;
@@ -25,6 +24,7 @@ import com.kdmm.secretsanta.util.EmailMasker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +36,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.stream.Collectors;
 
 @Service
 public class GameService {
@@ -344,20 +343,10 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
-    public List<GameSummaryDTO> getAllGames() {
-        Map<String, Long> participantCounts = participantRepo.countGroupedByGame().stream()
-                .collect(Collectors.toMap(
-                        GameParticipantCount::gameId,
-                        GameParticipantCount::total));
-
-        return gameRepo.findAll().stream()
-                .map(game -> new GameSummaryDTO(
-                        game.getName(),
-                        game.getMaxPrice(),
-                        game.getExchangeDate(),
-                        participantCounts.getOrDefault(game.getId(), 0L).intValue(),
-                        game.isAssignmentsDone()))
-                .toList();
+    public GameStatsDTO getStats() {
+        // Two count queries are enough here: this endpoint is informational and
+        // returns no game identifiers.
+        return new GameStatsDTO(gameRepo.count(), participantRepo.count());
     }
 
     @Transactional
@@ -452,7 +441,22 @@ public class GameService {
         participant.setConfirmationTokenExpiresAt(
                 LocalDateTime.now().plusHours(CONFIRMATION_VALID_HOURS));
         participant.setConfirmationSentAt(null);
-        participantRepo.save(participant);
+
+        boolean isNew = participant.getId() == null;
+        try {
+            participantRepo.save(participant);
+        } catch (DataIntegrityViolationException e) {
+            if (!isNew) {
+                throw e;
+            }
+            // Two simultaneous joins can both pass the duplicate check. The
+            // unique index keeps one row; answer the loser like a pending
+            // confirmation instead of returning a 500.
+            log.info("Concurrent join ignored for game={}, recipient={}",
+                    participant.getGame() == null ? "unknown" : participant.getGame().getId(),
+                    EmailMasker.mask(participant.getEmail()));
+            return new JoinResult(JoinResult.Outcome.ALREADY_PENDING);
+        }
 
         boolean sent = sendConfirmation(participant, gameName, confirmationUrl(token));
         if (sent) {

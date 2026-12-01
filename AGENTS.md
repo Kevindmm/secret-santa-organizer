@@ -44,6 +44,7 @@ npm run dev
 - Draw uses Sattolo's algorithm, needs at least 3 confirmed participants, never self-assigns, and sets `assignmentsDone`. Participant deletion is blocked after the draw; deleting the whole game is still allowed.
 - Only confirmed participants enter the draw. Double opt-in uses a 32-byte token, 48-hour expiry and a 2-minute resend cooldown; confirmation is `POST /api/participants/confirm`.
 - Local schema: Hibernate `ddl-auto=update`. Production schema: `ddl-auto=none` plus `server/src/main/resources/schema.sql`. A new column needs an idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` there in addition to the entity change.
+- `participant` has a unique `(game_id, email)` index (`ux_participant_game_email`). Emails are normalized to lowercase before insert; keep the entity annotation and `schema.sql` index in sync. A duplicate insert during a concurrent join is caught and returned as `ALREADY_PENDING`.
 - CORS is configured in two places: `config/CorsWebConfig.java` for `/api/**` and `management.endpoints.web.cors.*` in `application.properties` (mirrored in test properties). Actuator still allows `https://*.vercel.app`; tighten both if CORS changes.
 - Email goes through the Brevo HTTP API, not SMTP. Missing or invalid mail config must not break startup or the draw; the draw response reports `emailsDispatched`. Keep `EmailConfig.java` even though `EmailService` uses Brevo HTTP.
 - Keep `PasswordConfig` at BCrypt's default cost. Making cost/pepper configurable is deliberately deferred.
@@ -52,7 +53,7 @@ npm run dev
 
 - Organizer password: BCrypt hash only, sent as `X-Game-Password`, required ONLY for `DELETE /api/games/{id}/participants/{pid}` and `DELETE /api/games/{id}`. Legacy games have `admin_password_hash = null` and need no password.
 - Listing participants and `POST /api/games/{id}/assign` are intentionally unauthenticated; anyone with the game code can run the draw. The typed confirmation is client-side only and accepts one localized word, `CONFIRMO` (es) or `CONFIRM` (en), case-insensitively (`ACEPTO` was removed); it is not authorization. A server-side guard is still unresolved.
-- `GET /api/games` must NOT return game codes, only aggregate stats. Exposing codes would let anyone draw games now that the draw no longer asks for the password.
+- `GET /api/games` must NOT return game codes or per-game details, only global totals (games and participants). Per-game summaries would let anyone enumerate active exchanges.
 - Never store the organizer password in `localStorage` or return it from the API.
 - Mask emails in API responses and logs (`an***@test.com`); HTML-escape names/wishlists in emails; never log the Brevo key or full addresses.
 - 100 participants per game; email-triggering endpoints are rate-limited in `RateLimitFilter`.

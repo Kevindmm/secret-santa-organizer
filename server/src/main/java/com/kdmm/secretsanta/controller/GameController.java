@@ -2,7 +2,7 @@ package com.kdmm.secretsanta.controller;
 
 import com.kdmm.secretsanta.dto.AssignmentResult;
 import com.kdmm.secretsanta.dto.GameRequest;
-import com.kdmm.secretsanta.dto.GameSummaryDTO;
+import com.kdmm.secretsanta.dto.GameStatsDTO;
 import com.kdmm.secretsanta.dto.JoinResult;
 import com.kdmm.secretsanta.dto.ParticipantDTO;
 import com.kdmm.secretsanta.dto.ParticipantRequest;
@@ -28,8 +28,8 @@ public class GameController {
     }
 
     @GetMapping
-    public ResponseEntity<List<GameSummaryDTO>> getAllGames() {
-        return ResponseEntity.ok(gameService.getAllGames());
+    public ResponseEntity<GameStatsDTO> getStats() {
+        return ResponseEntity.ok(gameService.getStats());
     }
 
     @PostMapping
