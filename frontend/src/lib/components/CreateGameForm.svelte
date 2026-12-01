@@ -16,6 +16,7 @@
     Wallet
   } from 'lucide-svelte';
   import { API_URL } from '$lib/config';
+  import { getLocale, translator } from '$lib/i18n/index.svelte.js';
 
   let gameName = '';
   let maxPrice = 10;
@@ -23,7 +24,7 @@
   let minDate = '';
   let adminPassword = '';
   let loading = false;
-  /** @type {string | null} */
+  /** @type {{ key: string, params?: Record<string, string | number> } | null} */
   let error = null;
   /** @type {{ gameId: string } | null} */
   let successData = null;
@@ -59,7 +60,7 @@
 
   async function createGame() {
     if (!gameName.trim()) {
-      error = 'Por favor ingresa un nombre para el juego';
+      error = { key: 'create.errorName' };
       return;
     }
 
@@ -80,11 +81,11 @@
 
       if (!response.ok) {
         if (response.status === 429) {
-          error = 'Has creado demasiados intercambios. Espera un poco antes de crear otro.';
+          error = { key: 'create.errorRateLimit' };
         } else if (response.status === 400) {
-          error = 'Revisa los datos del intercambio e inténtalo de nuevo.';
+          error = { key: 'create.errorBadRequest' };
         } else {
-          error = `No se pudo crear el intercambio (${response.status}).`;
+          error = { key: 'create.errorGeneric', params: { status: response.status } };
         }
         return;
       }
@@ -92,11 +93,8 @@
       /** @type {{ gameId: string }} */
       const data = await response.json();
       successData = data;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      error =
-        message ||
-        'Error al crear el juego. Verifica que el backend esté ejecutándose.';
+    } catch {
+      error = { key: 'create.errorNetwork' };
     } finally {
       loading = false;
     }
@@ -146,17 +144,15 @@
         <span class="success-mark" aria-hidden="true">
           <PartyPopper size={28} strokeWidth={1.8} />
         </span>
-        <p class="eyebrow">Todo listo</p>
-        <h2>¡{gameName} ya está en marcha!</h2>
+        <p class="eyebrow">{$translator('create.successEyebrow')}</p>
+        <h2>{$translator('create.successTitle', { name: gameName })}</h2>
         <p class="success-lede">
-          Comparte el código con tu grupo. Cada persona recibirá un correo para
-          confirmar su plaza y, cuando estén dentro, harás el sorteo desde el
-          Panel Santa.
+          {$translator('create.successLede')}
         </p>
       </div>
 
       <div class="code-card">
-        <span class="code-label">Código para compartir</span>
+        <span class="code-label">{$translator('create.codeLabel')}</span>
         <strong class="code-value">{successData.gameId}</strong>
         <button
           type="button"
@@ -166,10 +162,10 @@
         >
           {#if copied}
             <Check size={17} aria-hidden="true" />
-            <span>Copiado</span>
+            <span>{$translator('create.copied')}</span>
           {:else}
             <Copy size={17} aria-hidden="true" />
-            <span>Copiar código</span>
+            <span>{$translator('create.copyCode')}</span>
           {/if}
         </button>
       </div>
@@ -180,7 +176,7 @@
             <PencilLine size={16} />
           </span>
           <span class="detail-copy">
-            <span>Nombre</span>
+            <span>{$translator('create.detailName')}</span>
             <strong>{gameName}</strong>
           </span>
         </li>
@@ -189,7 +185,7 @@
             <Wallet size={16} />
           </span>
           <span class="detail-copy">
-            <span>Presupuesto máximo</span>
+            <span>{$translator('create.detailBudget')}</span>
             <strong>{maxPrice} €</strong>
           </span>
         </li>
@@ -198,13 +194,16 @@
             <Calendar size={16} />
           </span>
           <span class="detail-copy">
-            <span>Fecha del intercambio</span>
+            <span>{$translator('create.detailDate')}</span>
             <strong>
-              {new Date(`${exchangeDate}T00:00:00`).toLocaleDateString('es-ES', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric'
-              })}
+              {new Date(`${exchangeDate}T00:00:00`).toLocaleDateString(
+                getLocale() === 'en' ? 'en-GB' : 'es-ES',
+                {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric'
+                }
+              )}
             </strong>
           </span>
         </li>
@@ -213,8 +212,8 @@
             <KeyRound size={16} />
           </span>
           <span class="detail-copy">
-            <span>Contraseña de organizador</span>
-            <strong>La que elegiste, guardada en este navegador</strong>
+            <span>{$translator('create.detailPassword')}</span>
+            <strong>{$translator('create.detailPasswordValue')}</strong>
           </span>
         </li>
       </ul>
@@ -222,15 +221,14 @@
       <div class="next-step">
         <Mail size={18} aria-hidden="true" />
         <p>
-          <strong>Siguiente paso</strong>
-          Comparte el código. Cuando los participantes confirmen su correo, abre
-          el Panel Santa y pulsa “Hacer el sorteo”.
+          <strong>{$translator('create.nextStepTitle')}</strong>
+          {$translator('create.nextStepBody')}
         </p>
       </div>
 
       <button type="button" class="btn btn-secondary btn-block secondary-btn" on:click={createAnother}>
         <Plus size={17} aria-hidden="true" />
-        Crear otro intercambio
+        {$translator('create.createAnother')}
       </button>
     </div>
   {:else}
@@ -239,21 +237,21 @@
         <Gift size={21} strokeWidth={1.8} />
       </span>
       <div>
-        <h2>Crear un intercambio</h2>
-        <p>Define los detalles y comparte el código.</p>
+        <h2>{$translator('create.headerTitle')}</h2>
+        <p>{$translator('create.headerSubtitle')}</p>
       </div>
     </div>
 
     {#if error}
       <div class="alert alert-error form-error" role="alert">
         <AlertCircle size={17} aria-hidden="true" />
-        <span>{error}</span>
+        <span>{$translator(error.key, error.params)}</span>
       </div>
     {/if}
 
     <form class="form-body" on:submit|preventDefault={createGame}>
       <div class="field">
-        <label class="field-label" for="gameName">Nombre del intercambio</label>
+        <label class="field-label" for="gameName">{$translator('create.nameLabel')}</label>
         <div class="input-wrap">
           <PencilLine class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -261,19 +259,19 @@
             class="input"
             type="text"
             bind:value={gameName}
-            placeholder="Ej. Navidad en casa"
+            placeholder={$translator('create.namePlaceholder')}
             required
             maxlength="50"
             autocomplete="off"
             disabled={loading}
           />
         </div>
-        <p class="field-hint">Algo que reconozca todo el grupo.</p>
+        <p class="field-hint">{$translator('create.nameHint')}</p>
       </div>
 
       <div class="field">
         <label class="field-label" for="maxPrice">
-          <span>Límite de presupuesto</span>
+          <span>{$translator('create.budgetLabel')}</span>
           <span class="budget-pill">{maxPrice} €</span>
         </label>
         <input
@@ -292,11 +290,11 @@
           <span>25 €</span>
           <span>50 €</span>
         </div>
-        <p class="field-hint">Un límite claro evita malentendidos.</p>
+        <p class="field-hint">{$translator('create.budgetHint')}</p>
       </div>
 
       <div class="field">
-        <label class="field-label" for="exchangeDate">Fecha del intercambio</label>
+        <label class="field-label" for="exchangeDate">{$translator('create.dateLabel')}</label>
         <div class="input-wrap">
           <Calendar class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -312,7 +310,7 @@
       </div>
 
       <div class="field">
-        <label class="field-label" for="adminPassword">Contraseña de organizador</label>
+        <label class="field-label" for="adminPassword">{$translator('create.passwordLabel')}</label>
         <div class="input-wrap">
           <KeyRound class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -320,7 +318,7 @@
             class="input"
             type="password"
             bind:value={adminPassword}
-            placeholder="Mínimo 6 caracteres"
+            placeholder={$translator('create.passwordPlaceholder')}
             required
             minlength="6"
             maxlength="72"
@@ -329,7 +327,7 @@
           />
         </div>
         <p class="field-hint">
-          La necesitarás para hacer el sorteo y eliminar participantes o el juego.
+          {$translator('create.passwordHint')}
         </p>
       </div>
 
@@ -340,14 +338,14 @@
       >
         {#if loading}
           <span class="spinner" aria-hidden="true"></span>
-          <span>Creando intercambio…</span>
+          <span>{$translator('create.submitting')}</span>
         {:else}
-          <span>Crear intercambio</span>
+          <span>{$translator('create.submit')}</span>
           <ArrowRight size={18} aria-hidden="true" />
         {/if}
       </button>
 
-      <p class="form-note">Recibirás un código para compartir y una contraseña de organizador.</p>
+      <p class="form-note">{$translator('create.formNote')}</p>
     </form>
   {/if}
 </div>

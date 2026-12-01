@@ -1,0 +1,75 @@
+# AGENTS.md
+
+Secret Santa organizer: SvelteKit frontend plus a Spring Boot API. There are no user accounts; the 8-character game code is the access key. `README.md` documents the product and security model. This file records the things that are easy to get wrong.
+
+## Layout
+
+- `frontend/` — SvelteKit 2, Svelte 5, Vite, plain CSS. Deploys to Vercel.
+- `server/` — Spring Boot 4, Java 25, Maven wrapper. Deploys to Render; PostgreSQL/Supabase in production.
+- No CI workflow, linter or formatter. Local checks are the gate.
+- Direct pushes to `main` are accepted and auto-deploy both apps.
+
+## Commands (Windows/PowerShell)
+
+`java` is not on PATH and `JAVA_HOME` is empty in this workspace. Set it explicitly or Maven fails:
+
+```powershell
+$env:JAVA_HOME='C:\Users\kev\.jdks\openjdk-25.0.1'
+cd server
+.\mvnw.cmd test
+.\mvnw.cmd test -Dtest=GameServiceTest
+.\mvnw.cmd test -Dtest=GameServiceTest#methodName
+.\mvnw.cmd spring-boot:run
+```
+
+Frontend (Node 20.19+ or 22.12+; `.npmrc` sets `engine-strict=true`):
+
+```powershell
+cd frontend
+npm install
+npm run check   # svelte-kit sync + svelte-check; keep 0 errors/warnings
+npm run build
+npm run dev
+```
+
+- Backend tests use in-memory H2 and need no PostgreSQL. Rate limits are disabled in tests.
+- `docker compose up -d postgres` starts the local `secretsanta` database (`postgres`/`postgres`, port 5432).
+- Production safety: do NOT probe or test the deployed Render API. It has in-memory rate limits (5 game creations/hour per IP, etc.) and the user does manual production testing.
+- If `PUBLIC_API_URL` is unset, the frontend silently calls the deployed Render API (`src/lib/config.js`). For local work, copy `frontend/.env.example` to `frontend/.env` and set `PUBLIC_API_URL=http://localhost:8080`.
+
+## Backend
+
+- Flow: `controller -> service -> repository`; controllers return DTOs only.
+- `GameService` owns join/confirm/draw/delete rules. `GlobalExceptionHandler` maps domain exceptions to status codes.
+- Draw uses Sattolo's algorithm, needs at least 3 confirmed participants, never self-assigns, and sets `assignmentsDone`. Participant deletion is blocked after the draw; deleting the whole game is still allowed.
+- Only confirmed participants enter the draw. Double opt-in uses a 32-byte token, 48-hour expiry and a 2-minute resend cooldown; confirmation is `POST /api/participants/confirm`.
+- Local schema: Hibernate `ddl-auto=update`. Production schema: `ddl-auto=none` plus `server/src/main/resources/schema.sql`. A new column needs an idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` there in addition to the entity change.
+- CORS is configured in two places: `config/CorsWebConfig.java` for `/api/**` and `management.endpoints.web.cors.*` in `application.properties` (mirrored in test properties). Actuator still allows `https://*.vercel.app`; tighten both if CORS changes.
+- Email goes through the Brevo HTTP API, not SMTP. Missing or invalid mail config must not break startup or the draw; the draw response reports `emailsDispatched`. Keep `EmailConfig.java` even though `EmailService` uses Brevo HTTP.
+- Keep `PasswordConfig` at BCrypt's default cost. Making cost/pepper configurable is deliberately deferred.
+
+## Security invariants
+
+- Organizer password: BCrypt hash only, sent as `X-Game-Password`, required ONLY for `DELETE /api/games/{id}/participants/{pid}` and `DELETE /api/games/{id}`. Legacy games have `admin_password_hash = null` and need no password.
+- Listing participants and `POST /api/games/{id}/assign` are intentionally unauthenticated; anyone with the game code can run the draw. The typed `CONFIRMO` check is client-side only, accepts exactly that one word case-insensitively (`ACEPTO` was removed), and is not authorization. A server-side guard is still unresolved.
+- `GET /api/games` must NOT return game codes, only aggregate stats. Exposing codes would let anyone draw games now that the draw no longer asks for the password.
+- Never store the organizer password in `localStorage` or return it from the API.
+- Mask emails in API responses and logs (`an***@test.com`); HTML-escape names/wishlists in emails; never log the Brevo key or full addresses.
+- 100 participants per game; email-triggering endpoints are rate-limited in `RateLimitFilter`.
+
+## Frontend
+
+- Mixed Svelte styles: `BackendStatus.svelte`, `LanguageToggle.svelte` and `routes/+layout.svelte` use runes; `ChristmasLayout`, both forms, `SantaPanel` and `TabNavigation` are legacy (`export let`, `createEventDispatcher`, `on:click`). Match each file's existing style; `on:click` is not allowed in a runes component.
+- i18n is custom, with no library. All user-facing copy lives in flat-key `frontend/src/lib/i18n/messages/es.json` and `en.json`; add every key to both; never hardcode UI strings.
+- In legacy-mode components (`export let`), translate templates with `$translator('key', { param })`, not `t()`. Svelte compiles direct `t()` calls there inside `untrack()`, so the template would keep the old language after a toggle. `t()` is tracked in runes components and in plain route pages without `export let`; `$translator` also works there. Keep the `translator` store in `lib/i18n/index.svelte.js` notified whenever the locale changes.
+- `es` is the source, fallback and default locale: a missing English key silently renders Spanish.
+- SSR locale flow must stay in sync: `hooks.server.js` reads the `locale` cookie or `Accept-Language`, `+layout.server.js` passes `data.locale`, `+layout.svelte` calls `initLocale`, and `app.html` contains the `<html lang="%lang%">` placeholder replaced by the hook.
+- The choice persists in the `locale` cookie and `localStorage`; the header `LanguageToggle` switches instantly through a module `$state`.
+- UI copy is EN/ES, but backend errors and emails remain Spanish. The frontend maps raw Spanish API errors to translated generic messages (for example join `409`); keep doing that instead of displaying server text.
+- API base URL comes from `PUBLIC_API_URL` via `$env/dynamic/public`. Styling is plain CSS and mobile-first; do not add a UI framework.
+
+## Product rules
+
+- Default tab is join (`Unirme`), then create exchange.
+- The Santa panel opens from the header with only the game code, lists masked participants and their status, refreshes on focus, and runs the draw after the typed `CONFIRMO`.
+- Deletions open a separate password gate and always require typing the password; it is not prefilled or remembered.

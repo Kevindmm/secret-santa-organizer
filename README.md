@@ -48,6 +48,12 @@ The API base URL is read from `PUBLIC_API_URL` (see `frontend/src/lib/config.js`
 
 A small status widget in the header polls `/actuator/health` on page load and shows three states: backend asleep or unreachable, API up but database down, and everything healthy.
 
+### Languages
+
+The interface is available in Spanish and English. Spanish is the default and the fallback. On the first visit the server picks the language from the `locale` cookie or, if it is missing, from the browser's `Accept-Language` header, and renders `<html lang="...">` accordingly, so there is no flash of the wrong language. The `EN` / `ES` toggle in the header switches instantly without a reload and stores the choice in the same cookie and in `localStorage`.
+
+Translations live in `frontend/src/lib/i18n/messages/es.json` and `en.json` as flat key/value dictionaries. Components call `t('key', { placeholder })` from `frontend/src/lib/i18n`; legacy-mode components use `$translator(...)` so their templates react to the toggle. Adding a string means adding the key to both files. Backend errors and emails remain in Spanish, and the UI maps known API failures to translated messages.
+
 ### Backend
 
 The backend follows a conventional layered structure:

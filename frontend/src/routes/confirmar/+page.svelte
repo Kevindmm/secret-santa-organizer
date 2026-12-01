@@ -11,6 +11,7 @@
   } from 'lucide-svelte';
   import ChristmasLayout from '$lib/components/ChristmasLayout.svelte';
   import { API_URL } from '$lib/config';
+  import { t } from '$lib/i18n/index.svelte.js';
 
   /**
    * loading   -> waiting for the API
@@ -65,32 +66,32 @@
 </script>
 
 <svelte:head>
-  <title>Confirmar plaza | Secret Santa Organizer</title>
+  <title>{t('confirm.pageTitle')}</title>
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<ChristmasLayout title="Confirmar plaza">
+<ChristmasLayout title={t('confirm.layoutTitle')}>
   <section class="confirm-wrap">
     <div class="confirm-card glass-card" aria-live="polite">
       {#if state === 'loading'}
         <div class="state">
           <span class="spinner state-spinner" aria-hidden="true"></span>
-          <h1>Confirmando tu plaza…</h1>
-          <p>Estamos comprobando el enlace. Tarda solo un momento.</p>
+          <h1>{t('confirm.loadingTitle')}</h1>
+          <p>{t('confirm.loadingBody')}</p>
         </div>
       {:else if state === 'confirmed'}
         <div class="state">
           <span class="state-mark success" aria-hidden="true">
             <Check size={30} strokeWidth={2.2} />
           </span>
-          <p class="eyebrow">Estás dentro</p>
+          <p class="eyebrow">{t('confirm.confirmedEyebrow')}</p>
           <h1>
-            {participantName ? `¡Gracias, ${participantName}!` : '¡Gracias!'}
+            {participantName
+              ? t('confirm.confirmedTitleNamed', { name: participantName })
+              : t('confirm.confirmedTitle')}
           </h1>
           <p class="state-lede">
-            Tu correo está confirmado{#if gameName}{' '}y ya formas parte de
-            <strong>{gameName}</strong>{/if}. Solo queda esperar a que el
-            organizador haga el sorteo.
+            {t('confirm.confirmedBodyBefore')}{#if gameName}{t('confirm.confirmedBodyWithGame')}<strong>{gameName}</strong>{/if}{t('confirm.confirmedBodyAfter')}
           </p>
 
           {#if gameId}
@@ -105,27 +106,27 @@
           <div class="info-card">
             <h2>
               <MailCheck size={17} aria-hidden="true" />
-              ¿Qué pasa ahora?
+              {t('confirm.whatNowTitle')}
             </h2>
             <ol>
               <li>
                 <span aria-hidden="true">1</span>
-                El organizador hará el sorteo cuando estén todos.
+                {t('confirm.whatNow1')}
               </li>
               <li>
                 <span aria-hidden="true">2</span>
-                Recibirás un correo con tu amigo secreto.
+                {t('confirm.whatNow2')}
               </li>
               <li>
                 <span aria-hidden="true">3</span>
-                Mantén el secreto hasta el día del intercambio.
+                {t('confirm.whatNow3')}
               </li>
             </ol>
           </div>
 
           <a class="btn btn-primary btn-block home-link" href="/">
             <ArrowLeft size={17} aria-hidden="true" />
-            Volver al inicio
+            {t('confirm.backHome')}
           </a>
         </div>
       {:else}
@@ -139,46 +140,40 @@
           </span>
 
           {#if state === 'draw-done'}
-            <p class="eyebrow">Demasiado tarde</p>
-            <h1>El sorteo ya se hizo</h1>
+            <p class="eyebrow">{t('confirm.drawDoneEyebrow')}</p>
+            <h1>{t('confirm.drawDoneTitle')}</h1>
             <p class="state-lede">
-              Este enlace ya no puede confirmar tu plaza porque el organizador
-              hizo el sorteo sin ella. Habla con el organizador si crees que es
-              un error.
+              {t('confirm.drawDoneBody')}
             </p>
           {:else if state === 'throttled'}
-            <p class="eyebrow">Un momento</p>
-            <h1>Demasiados intentos</h1>
+            <p class="eyebrow">{t('confirm.throttledEyebrow')}</p>
+            <h1>{t('confirm.throttledTitle')}</h1>
             <p class="state-lede">
-              Has abierto el enlace muchas veces seguidas. Espera un minuto y
-              vuelve a probar.
+              {t('confirm.throttledBody')}
             </p>
           {:else if state === 'network'}
-            <p class="eyebrow">Sin conexión</p>
-            <h1>No pudimos confirmar tu plaza</h1>
+            <p class="eyebrow">{t('confirm.networkEyebrow')}</p>
+            <h1>{t('confirm.networkTitle')}</h1>
             <p class="state-lede">
-              No se pudo conectar con el servidor. Comprueba tu conexión y vuelve
-              a abrir el enlace del correo.
+              {t('confirm.networkBody')}
             </p>
           {:else if state === 'missing'}
-            <p class="eyebrow">Enlace incompleto</p>
-            <h1>Falta el código de confirmación</h1>
+            <p class="eyebrow">{t('confirm.missingEyebrow')}</p>
+            <h1>{t('confirm.missingTitle')}</h1>
             <p class="state-lede">
-              Abre el enlace directamente desde el correo que te enviamos. Si lo
-              copiaste a mano, puede que se haya cortado.
+              {t('confirm.missingBody')}
             </p>
           {:else}
-            <p class="eyebrow">Enlace no válido</p>
-            <h1>No pudimos confirmar tu plaza</h1>
+            <p class="eyebrow">{t('confirm.invalidEyebrow')}</p>
+            <h1>{t('confirm.invalidTitle')}</h1>
             <p class="state-lede">
-              El enlace no es válido o ha caducado. Vuelve a unirte al juego con
-              tu email para recibir uno nuevo.
+              {t('confirm.invalidBody')}
             </p>
           {/if}
 
           <a class="btn btn-secondary btn-block home-link" href="/">
             <ArrowLeft size={17} aria-hidden="true" />
-            Volver al inicio
+            {t('confirm.backHome')}
           </a>
         </div>
       {/if}

@@ -5,6 +5,7 @@
   import TabNavigation from '$lib/components/TabNavigation.svelte';
   import CreateGameForm from '$lib/components/CreateGameForm.svelte';
   import JoinGameForm from '$lib/components/JoinGameForm.svelte';
+  import { t } from '$lib/i18n/index.svelte.js';
 
   let activeTab = 'join';
 
@@ -18,27 +19,26 @@
   <section class="hero">
     <p class="eyebrow">
       <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
-      Navidad sin estrés
+      {t('home.eyebrow')}
     </p>
 
     <h1>
-      Un amigo invisible
-      <span class="accent">que empieza en un minuto.</span>
+      {t('home.titleLine')}
+      <span class="accent">{t('home.titleAccent')}</span>
     </h1>
 
     <p class="hero-lede">
-      Únete con el código que te han pasado o crea tu propio intercambio.
-      El sorteo justo y los emails se hacen solos, sin hojas de cálculo.
+      {t('home.lede')}
     </p>
 
-    <ul class="hero-facts" aria-label="Ventajas">
-      <li><Users size={15} aria-hidden="true" /> Desde 3 personas</li>
-      <li><Shuffle size={15} aria-hidden="true" /> Sorteo justo</li>
-      <li><Mail size={15} aria-hidden="true" /> Emails automáticos</li>
+    <ul class="hero-facts" aria-label={t('home.factsAria')}>
+      <li><Users size={15} aria-hidden="true" /> {t('home.factMinPeople')}</li>
+      <li><Shuffle size={15} aria-hidden="true" /> {t('home.factFairDraw')}</li>
+      <li><Mail size={15} aria-hidden="true" /> {t('home.factEmails')}</li>
     </ul>
   </section>
 
-  <section class="workspace" aria-label="Organiza tu intercambio">
+  <section class="workspace" aria-label={t('home.workspaceAria')}>
     <TabNavigation bind:activeTab on:tabchange={handleTabChange} />
 
     <div id="tab-content" class="content-container fade-up" role="tabpanel">
@@ -52,30 +52,30 @@
 
   <section class="how" aria-labelledby="how-title">
     <div class="how-head">
-      <p class="eyebrow">Cómo funciona</p>
-      <h2 id="how-title">Tres pasos, cero fricción.</h2>
+      <p class="eyebrow">{t('home.howEyebrow')}</p>
+      <h2 id="how-title">{t('home.howTitle')}</h2>
     </div>
 
     <ol class="steps">
       <li>
         <span class="step-index" aria-hidden="true">01</span>
         <div>
-          <h3>Crea y comparte</h3>
-          <p>Define presupuesto y fecha. Recibirás un código para enviar al grupo.</p>
+          <h3>{t('home.step1Title')}</h3>
+          <p>{t('home.step1Body')}</p>
         </div>
       </li>
       <li>
         <span class="step-index" aria-hidden="true">02</span>
         <div>
-          <h3>Todos se apuntan</h3>
-          <p>Cada persona deja su nombre, email y una lista de deseos opcional.</p>
+          <h3>{t('home.step2Title')}</h3>
+          <p>{t('home.step2Body')}</p>
         </div>
       </li>
       <li>
         <span class="step-index" aria-hidden="true">03</span>
         <div>
-          <h3>Santa hace el resto</h3>
-          <p>El sorteo es aleatorio y cada participante recibe su asignación por email.</p>
+          <h3>{t('home.step3Title')}</h3>
+          <p>{t('home.step3Body')}</p>
         </div>
       </li>
     </ol>

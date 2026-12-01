@@ -17,6 +17,7 @@
     X
   } from 'lucide-svelte';
   import { API_URL } from '$lib/config';
+  import { translator } from '$lib/i18n/index.svelte.js';
 
   const dispatch = createEventDispatcher();
 
@@ -28,7 +29,7 @@
   let showAdminPanel = false;
   let adminGameCode = '';
   let adminLoading = false;
-  /** @type {string | null} */
+  /** @type {{ key: string, params?: Record<string, string | number> } | null} */
   let adminError = null;
   let adminSuccess = false;
   /** 'unknown' when the server did not report delivery counts (older deploy). */
@@ -145,7 +146,7 @@
   function confirmDraw() {
     const answer = drawConfirmation.trim().toLowerCase();
     if (answer !== 'confirmo') {
-      drawConfirmationError = 'Confirmación incorrecta. Escribe CONFIRMO.';
+      drawConfirmationError = 'santa.errConfirmation';
       return;
     }
 
@@ -158,7 +159,7 @@
   // Run the draw. The API no longer asks for the organizer password.
   async function assignSecretSantas() {
     if (!adminGameCode.trim()) {
-      adminError = 'Ingresa el código del juego';
+      adminError = { key: 'santa.errMissingCode' };
       return;
     }
 
@@ -177,15 +178,15 @@
 
       if (!response.ok) {
         if (response.status === 404) {
-          adminError = 'Juego no encontrado';
+          adminError = { key: 'santa.errGameNotFound' };
         } else if (response.status === 400) {
-          adminError = 'Se necesitan al menos 3 participantes con el email confirmado';
+          adminError = { key: 'santa.errMinParticipants' };
         } else if (response.status === 409) {
-          adminError = 'El sorteo ya se hizo para este juego';
+          adminError = { key: 'santa.errAlreadyDrawn' };
         } else if (response.status === 429) {
-          adminError = 'Demasiados intentos. Espera un minuto antes de volver a sortear.';
+          adminError = { key: 'santa.errRateLimit' };
         } else {
-          adminError = 'Error al asignar amigos secretos';
+          adminError = { key: 'santa.errAssignGeneric' };
         }
         return;
       }
@@ -212,7 +213,7 @@
         participants = [];
       }, 10000);
     } catch {
-      adminError = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+      adminError = { key: 'santa.errNetwork' };
     } finally {
       adminLoading = false;
     }
@@ -241,10 +242,10 @@
 
   /** @param {number} status */
   function deleteErrorMessage(status) {
-    if (status === 404) return 'El juego o el participante ya no existe.';
-    if (status === 409) return 'El sorteo ya se hizo: no se puede eliminar nada.';
-    if (status === 429) return 'Demasiados intentos. Espera un minuto.';
-    return 'No se pudo completar la operación.';
+    if (status === 404) return 'santa.deleteErrNotFound';
+    if (status === 409) return 'santa.deleteErrDrawn';
+    if (status === 429) return 'santa.deleteErrRateLimit';
+    return 'santa.deleteErrGeneric';
   }
 
   /** @param {Participant} participant */
@@ -309,7 +310,7 @@
       if (!response.ok) {
         deletePasswordError =
           response.status === 403
-            ? 'Contraseña incorrecta. Inténtalo de nuevo.'
+            ? 'santa.errWrongPassword'
             : deleteErrorMessage(response.status);
         return;
       }
@@ -318,7 +319,7 @@
       deletePassword = '';
       await fetchParticipants(normalizedAdminCode);
     } catch {
-      deletePasswordError = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+      deletePasswordError = 'santa.errNetwork';
     } finally {
       deletingParticipantId = null;
       validatingDelete = false;
@@ -343,7 +344,7 @@
       if (!response.ok) {
         deletePasswordError =
           response.status === 403
-            ? 'Contraseña incorrecta. Inténtalo de nuevo.'
+            ? 'santa.errWrongPassword'
             : deleteErrorMessage(response.status);
         return;
       }
@@ -351,7 +352,7 @@
       dispatch('deleted', { gameCode: normalizedAdminCode });
       closePanel();
     } catch {
-      deletePasswordError = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+      deletePasswordError = 'santa.errNetwork';
     } finally {
       deletingGame = false;
       validatingDelete = false;
@@ -423,12 +424,12 @@
   class="admin-trigger"
   type="button"
   on:click={() => (showAdminPanel = true)}
-  title="Panel de Santa - Asignar amigos secretos"
+  title={$translator('santa.triggerTitle')}
   aria-haspopup="dialog"
-  aria-label="Abrir Panel Santa"
+  aria-label={$translator('santa.triggerAria')}
 >
   <Sparkles size={17} strokeWidth={1.9} aria-hidden="true" />
-  <span class="trigger-label">Panel Santa</span>
+  <span class="trigger-label">{$translator('santa.triggerLabel')}</span>
 </button>
 
 <!-- Admin panel modal -->
@@ -444,16 +445,16 @@
 
       <div class="sheet-head">
         <div class="sheet-title">
-          <p class="eyebrow">Sorteo</p>
-          <h2 id="santa-title">Panel de Santa</h2>
-          <p class="sheet-subtitle">Mira los participantes y haz el sorteo cuando estén todos.</p>
+          <p class="eyebrow">{$translator('santa.eyebrow')}</p>
+          <h2 id="santa-title">{$translator('santa.title')}</h2>
+          <p class="sheet-subtitle">{$translator('santa.subtitle')}</p>
         </div>
 
         <button
           class="btn btn-ghost btn-icon close-button"
           type="button"
           on:click={closePanel}
-          aria-label="Cerrar panel"
+          aria-label={$translator('santa.closeAria')}
         >
           <X size={20} aria-hidden="true" />
         </button>
@@ -464,46 +465,45 @@
           <span class="success-mark" aria-hidden="true">
             <Check size={30} strokeWidth={2.2} />
           </span>
-          <h3>¡Sorteo completado!</h3>
+          <h3>{$translator('santa.successTitle')}</h3>
           <p class="success-lede">
-            Cada participante ya tiene su amigo secreto asignado.
+            {$translator('santa.successLede')}
           </p>
 
           <div class="mail-notice" class:is-warning={emailStatus === 'partial' || emailStatus === 'none'}>
             <Mail size={19} aria-hidden="true" />
             <div>
               {#if emailStatus === 'partial'}
-                <strong>Emails enviados a {emailsDispatched} de {emailRecipients}</strong>
+                <strong>
+                  {$translator('santa.emailPartialTitle', { sent: emailsDispatched, total: emailRecipients })}
+                </strong>
                 <span>
-                  Algunos participantes no han recibido el aviso. Revisa la
-                  configuración de correo del servidor.
+                  {$translator('santa.emailPartialBody')}
                 </span>
               {:else if emailStatus === 'none'}
-                <strong>No se han enviado los emails</strong>
+                <strong>{$translator('santa.emailNoneTitle')}</strong>
                 <span>
-                  El sorteo está hecho, pero el servidor no ha podido enviar los
-                  avisos. Revisa la configuración de correo antes de repetirlo.
+                  {$translator('santa.emailNoneBody')}
                 </span>
               {:else if emailStatus === 'all'}
-                <strong>Emails enviados</strong>
+                <strong>{$translator('santa.emailAllTitle')}</strong>
                 <span>
-                  Los avisos automáticos se han enviado correctamente a los
-                  {emailRecipients} participantes.
+                  {$translator('santa.emailAllBody', { count: emailRecipients })}
                 </span>
               {:else}
-                <strong>Emails enviados</strong>
+                <strong>{$translator('santa.emailAllTitle')}</strong>
                 <span>
-                  Los avisos automáticos se envían a cada participante por correo.
+                  {$translator('santa.emailUnknownBody')}
                 </span>
               {/if}
             </div>
           </div>
 
           <div class="sheet-progress" aria-hidden="true"></div>
-          <p class="note">Este panel se cerrará automáticamente en unos segundos.</p>
+          <p class="note">{$translator('santa.autoClose')}</p>
 
           <button type="button" class="btn btn-secondary btn-block" on:click={closePanel}>
-            Cerrar panel
+            {$translator('santa.closePanel')}
           </button>
         </div>
       {:else}
@@ -511,12 +511,12 @@
           {#if adminError}
             <div class="alert alert-error admin-error" role="alert">
               <AlertCircle size={17} aria-hidden="true" />
-              <span>{adminError}</span>
+              <span>{$translator(adminError.key, adminError.params)}</span>
             </div>
           {/if}
 
           <div class="field">
-            <label class="field-label" for="adminGameCode">Código del juego</label>
+            <label class="field-label" for="adminGameCode">{$translator('santa.gameCodeLabel')}</label>
             <div class="input-wrap">
               <KeyRound class="input-icon" size={18} aria-hidden="true" />
               <input
@@ -524,7 +524,7 @@
                 class="input code-input"
                 type="text"
                 bind:value={adminGameCode}
-                placeholder="Ej. X8B3K9"
+                placeholder={$translator('santa.gameCodePlaceholder')}
                 required
                 maxlength="10"
                 autocomplete="off"
@@ -534,7 +534,7 @@
               />
             </div>
             <p class="field-hint">
-              Escríbelo tal como lo compartiste con el grupo.
+              {$translator('santa.gameCodeHint')}
             </p>
           </div>
 
@@ -544,7 +544,7 @@
               <div class="section-head">
                 <h3>
                   <Users size={17} aria-hidden="true" />
-                  Participantes
+                  {$translator('santa.participants')}
                 </h3>
 
                 <div class="section-tools">
@@ -557,8 +557,8 @@
                     class="refresh-button"
                     on:click={() => fetchParticipants(normalizedAdminCode)}
                     disabled={loadingParticipants}
-                    aria-label="Actualizar participantes"
-                    title="Actualizar participantes"
+                    aria-label={$translator('santa.refresh')}
+                    title={$translator('santa.refresh')}
                   >
                     {#if loadingParticipants}
                       <span class="mini-spinner" aria-hidden="true"></span>
@@ -572,13 +572,13 @@
               {#if loadingParticipants}
                 <div class="loading-state">
                   <span class="spinner" aria-hidden="true"></span>
-                  <p>Buscando participantes…</p>
+                  <p>{$translator('santa.loadingParticipants')}</p>
                 </div>
               {:else if participants.length === 0}
                 <div class="empty-state">
                   <UserX size={24} aria-hidden="true" />
-                  <p>No hay participantes todavía</p>
-                  <span>Comparte el código para que se apunten.</span>
+                  <p>{$translator('santa.emptyTitle')}</p>
+                  <span>{$translator('santa.emptyBody')}</span>
                 </div>
               {:else}
                 <ul class="participants-list">
@@ -590,7 +590,7 @@
 
                       <span class="participant-info">
                         <span class="participant-name">
-                          {participant.name || 'Sin nombre'}
+                          {participant.name || $translator('santa.noName')}
                         </span>
                         <span class="participant-email">
                           {formatEmail(participant.email)}
@@ -598,19 +598,19 @@
                       </span>
 
                       {#if participant.confirmed === false}
-                        <span class="status-pill unconfirmed" title="No ha abierto el enlace del correo">
+                        <span class="status-pill unconfirmed" title={$translator('santa.unconfirmedTitle')}>
                           <Clock size={13} aria-hidden="true" />
-                          Sin confirmar
+                          {$translator('santa.unconfirmed')}
                         </span>
                       {:else if participant.assigned}
                         <span class="status-pill assigned">
                           <Check size={13} aria-hidden="true" />
-                          Asignado
+                          {$translator('santa.assigned')}
                         </span>
                       {:else}
                         <span class="status-pill confirmed">
                           <Check size={13} aria-hidden="true" />
-                          Confirmado
+                          {$translator('santa.confirmed')}
                         </span>
                       {/if}
 
@@ -620,8 +620,10 @@
                           class="delete-participant"
                           on:click={() => requestParticipantDelete(participant)}
                           disabled={deletingParticipantId === participant.id || deletingGame}
-                          aria-label={`Eliminar a ${participant.name || 'participante'}`}
-                          title="Eliminar participante"
+                          aria-label={$translator('santa.deleteParticipantAria', {
+                            name: participant.name || $translator('santa.participantFallback')
+                          })}
+                          title={$translator('santa.deleteParticipantTitle')}
                         >
                           {#if deletingParticipantId === participant.id}
                             <span class="mini-spinner" aria-hidden="true"></span>
@@ -636,15 +638,15 @@
 
                 <div class="participants-summary">
                   <div>
-                    <span>Total</span>
+                    <span>{$translator('santa.total')}</span>
                     <strong>{participants.length}</strong>
                   </div>
                   <div>
-                    <span>Confirmados</span>
+                    <span>{$translator('santa.confirmedCount')}</span>
                     <strong>{confirmedParticipants.length}</strong>
                   </div>
                   <div>
-                    <span>Sin confirmar</span>
+                    <span>{$translator('santa.unconfirmedCount')}</span>
                     <strong>{participants.length - confirmedParticipants.length}</strong>
                   </div>
                 </div>
@@ -655,26 +657,24 @@
           <div class="requirements">
             <div class="requirements-head">
               <Info size={16} aria-hidden="true" />
-              <h4>Antes de hacer el sorteo</h4>
+              <h4>{$translator('santa.requirementsTitle')}</h4>
             </div>
             <ul>
-              <li><Check size={14} aria-hidden="true" /> Al menos 3 participantes con el email confirmado</li>
-              <li><Check size={14} aria-hidden="true" /> El juego no debe estar asignado</li>
-              <li><Check size={14} aria-hidden="true" /> Quien no confirme su correo no entra en el sorteo</li>
+              <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirement1')}</li>
+              <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirement2')}</li>
+              <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirement3')}</li>
             </ul>
             <p class="note">
-              Al hacer el sorteo, cada participante confirmado recibe su asignación
-              por email automáticamente.
+              {$translator('santa.requirementsNote')}
             </p>
           </div>
 
           <div class="action-buttons">
             {#if drawConfirmationOpen}
-              <div class="draw-confirm" role="group" aria-label="Confirmar sorteo">
-                <p class="draw-confirm-title">¿Hacer el sorteo ahora?</p>
+              <div class="draw-confirm" role="group" aria-label={$translator('santa.drawConfirmTitle')}>
+                <p class="draw-confirm-title">{$translator('santa.drawConfirmTitle')}</p>
                 <p class="draw-confirm-copy">
-                  Escribe <strong>CONFIRMO</strong> para continuar. Se enviarán los
-                  correos con las asignaciones.
+                  {$translator('santa.drawConfirmBefore')}<strong>CONFIRMO</strong>{$translator('santa.drawConfirmAfter')}
                 </p>
                 <div class="input-wrap">
                   <KeyRound class="input-icon" size={18} aria-hidden="true" />
@@ -683,18 +683,18 @@
                     type="text"
                     bind:value={drawConfirmation}
                     on:input={() => (drawConfirmationError = null)}
-                    placeholder="CONFIRMO"
+                    placeholder={$translator('santa.drawConfirmPlaceholder')}
                     maxlength="20"
                     autocomplete="off"
                     autocapitalize="characters"
                     spellcheck="false"
                     disabled={adminLoading}
-                    aria-label="Confirma el sorteo escribiendo CONFIRMO"
+                    aria-label={$translator('santa.drawConfirmAria')}
                     use:focusOnMount
                   />
                 </div>
                 {#if drawConfirmationError}
-                  <p class="inline-error" role="alert">{drawConfirmationError}</p>
+                  <p class="inline-error" role="alert">{$translator(drawConfirmationError)}</p>
                 {/if}
                 <div class="confirm-actions">
                   <button
@@ -703,7 +703,7 @@
                     on:click={cancelDrawConfirmation}
                     disabled={adminLoading}
                   >
-                    Cancelar
+                    {$translator('santa.cancel')}
                   </button>
                   <button
                     type="button"
@@ -713,10 +713,10 @@
                   >
                     {#if adminLoading}
                       <span class="spinner" aria-hidden="true"></span>
-                      <span>Sorteando…</span>
+                      <span>{$translator('santa.drawing')}</span>
                     {:else}
                       <Shuffle size={17} aria-hidden="true" />
-                      <span>Sortear</span>
+                      <span>{$translator('santa.draw')}</span>
                     {/if}
                   </button>
                 </div>
@@ -733,10 +733,10 @@
               >
                 {#if adminLoading}
                   <span class="spinner" aria-hidden="true"></span>
-                  <span>Sorteando…</span>
+                  <span>{$translator('santa.drawing')}</span>
                 {:else}
                   <Shuffle size={18} aria-hidden="true" />
-                  <span>Hacer el sorteo</span>
+                  <span>{$translator('santa.drawButton')}</span>
                 {/if}
               </button>
             {/if}
@@ -747,15 +747,15 @@
               on:click={closePanel}
               disabled={adminLoading}
             >
-              Cancelar
+              {$translator('santa.cancel')}
             </button>
           </div>
 
           {#if normalizedAdminCode.length >= 3}
             <div class="danger-zone">
               <div class="danger-copy">
-                <strong>Zona peligrosa</strong>
-                <span>Borra el juego y todos sus participantes.</span>
+                <strong>{$translator('santa.dangerTitle')}</strong>
+                <span>{$translator('santa.dangerCopy')}</span>
               </div>
               <button
                 type="button"
@@ -765,10 +765,10 @@
               >
                 {#if deletingGame}
                   <span class="mini-spinner" aria-hidden="true"></span>
-                  Borrando…
+                  {$translator('santa.deleting')}
                 {:else}
                   <Trash2 size={15} aria-hidden="true" />
-                  Eliminar juego
+                  {$translator('santa.deleteGame')}
                 {/if}
               </button>
             </div>
@@ -787,20 +787,19 @@
           <span class="gate-mark" aria-hidden="true">
             <KeyRound size={22} strokeWidth={2} />
           </span>
-          <h3 id="delete-gate-title">Confirma con tu contraseña</h3>
+          <h3 id="delete-gate-title">{$translator('santa.gateTitle')}</h3>
           <p class="gate-copy">
             {#if deleteRequest.kind === 'participant'}
-              Vas a eliminar a
-              <strong>{deleteRequest.participant.name || 'este participante'}</strong>.
-              Esta acción no se puede deshacer.
+              {$translator('santa.gateParticipant', {
+                name: deleteRequest.participant.name || $translator('santa.gateParticipantFallback')
+              })}
             {:else}
-              Vas a eliminar el juego <strong>{normalizedAdminCode}</strong> y todos
-              sus participantes. Esta acción no se puede deshacer.
+              {$translator('santa.gateGame', { code: normalizedAdminCode })}
             {/if}
           </p>
 
           <div class="field">
-            <label class="field-label" for="deletePassword">Contraseña de organizador</label>
+            <label class="field-label" for="deletePassword">{$translator('santa.deletePasswordLabel')}</label>
             <div class="input-wrap">
               <KeyRound class="input-icon" size={18} aria-hidden="true" />
               <input
@@ -816,10 +815,10 @@
               />
             </div>
             <p class="field-hint">
-              Los juegos creados antes de esta función pueden dejarla vacía.
+              {$translator('santa.deletePasswordHint')}
             </p>
             {#if deletePasswordError}
-              <p class="inline-error" role="alert">{deletePasswordError}</p>
+              <p class="inline-error" role="alert">{$translator(deletePasswordError)}</p>
             {/if}
           </div>
 
@@ -830,15 +829,15 @@
               on:click={cancelDelete}
               disabled={validatingDelete}
             >
-              Cancelar
+              {$translator('santa.cancel')}
             </button>
             <button type="submit" class="delete-confirm-btn" disabled={validatingDelete}>
               {#if validatingDelete}
                 <span class="mini-spinner" aria-hidden="true"></span>
-                Eliminando…
+                {$translator('santa.eliminating')}
               {:else}
                 <Trash2 size={15} aria-hidden="true" />
-                Eliminar
+                {$translator('santa.delete')}
               {/if}
             </button>
           </div>
@@ -1350,12 +1349,6 @@
     color: var(--muted);
     font-size: 0.8rem;
     line-height: 1.5;
-  }
-
-  .gate-copy strong {
-    color: var(--text-soft);
-    font-weight: 650;
-    overflow-wrap: anywhere;
   }
 
   .delete-confirm-btn {

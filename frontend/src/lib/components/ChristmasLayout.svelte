@@ -2,9 +2,11 @@
 <script>
   import { onMount } from 'svelte';
   import { Snowflake } from 'lucide-svelte';
+  import { translator } from '$lib/i18n/index.svelte.js';
   import SantaPanel from './SantaPanel.svelte';
+  import LanguageToggle from './LanguageToggle.svelte';
 
-  export let title = 'Amigo Invisible';
+  export let title = undefined;
 
   /**
    * @typedef {{ id: number, left: number, size: number, duration: number, delay: number, opacity: number, drift: number, type: string }} Snowflake
@@ -71,12 +73,15 @@
             <Snowflake size={20} strokeWidth={1.75} />
           </span>
           <span class="brand-copy">
-            <span class="brand-eyebrow">Secret Santa</span>
-            <span class="brand-title">{title}</span>
+            <span class="brand-eyebrow">{$translator('app.brandEyebrow')}</span>
+            <span class="brand-title">{title ?? $translator('app.brandTitle')}</span>
           </span>
         </div>
 
-        <SantaPanel on:assigned={handleAssignment} />
+        <div class="header-actions">
+          <LanguageToggle />
+          <SantaPanel on:assigned={handleAssignment} />
+        </div>
       </div>
     </header>
 
@@ -85,7 +90,7 @@
     </main>
 
     <footer class="app-footer">
-      <p>Hecho para que solo te preocupes de regalar.</p>
+      <p>{$translator('app.footer')}</p>
     </footer>
   </div>
 </div>
@@ -193,6 +198,13 @@
     align-items: center;
     gap: 0.7rem;
     min-width: 0;
+  }
+
+  .header-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.45rem;
   }
 
   .brand-mark {

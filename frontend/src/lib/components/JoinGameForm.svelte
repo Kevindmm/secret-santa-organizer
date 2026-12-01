@@ -13,6 +13,7 @@
     UserPlus
   } from 'lucide-svelte';
   import { API_URL } from '$lib/config';
+  import { translator } from '$lib/i18n/index.svelte.js';
 
   // State
   let gameCode = '';
@@ -20,7 +21,7 @@
   let participantEmail = '';
   let participantWishlist = '';
   let loading = false;
-  /** @type {string | null} */
+  /** @type {{ key: string, params?: Record<string, string | number> } | null} */
   let error = null;
   /**
    * Result reported by the API. The participant only enters the draw after
@@ -36,15 +37,15 @@
   async function joinGame() {
     // Validation
     if (!gameCode.trim()) {
-      error = 'Por favor ingresa el código del juego';
+      error = { key: 'join.errorGameCode' };
       return;
     }
     if (!participantName.trim()) {
-      error = 'Por favor ingresa tu nombre';
+      error = { key: 'join.errorName' };
       return;
     }
     if (!participantEmail.trim() || !isValidEmail(participantEmail)) {
-      error = 'Por favor ingresa un email válido';
+      error = { key: 'join.errorEmail' };
       return;
     }
 
@@ -63,17 +64,14 @@
       });
 
       if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        const serverError = typeof data?.error === 'string' ? data.error : null;
-
         if (response.status === 404) {
-          error = 'Juego no encontrado. Verifica el código.';
+          error = { key: 'join.errorNotFound' };
         } else if (response.status === 409) {
-          error = serverError || 'No se pudo unir al juego.';
+          error = { key: 'join.errorConflict' };
         } else if (response.status === 429) {
-          error = 'Demasiados intentos. Espera un minuto y vuelve a probar.';
+          error = { key: 'join.errorRateLimit' };
         } else {
-          error = serverError || 'Error al unirse al juego. Verifica los datos.';
+          error = { key: 'join.errorGeneric' };
         }
         return;
       }
@@ -82,7 +80,7 @@
       // EMAIL_FAILED also answers 200: the row exists but no link was sent.
       outcome = data?.outcome || 'CONFIRMATION_SENT';
     } catch {
-      error = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+      error = { key: 'join.errorNetwork' };
     } finally {
       loading = false;
     }
@@ -125,26 +123,22 @@
         </span>
 
         {#if outcome === 'EMAIL_FAILED'}
-          <p class="eyebrow warning-text">Casi dentro</p>
-          <h2>No pudimos enviarte el correo</h2>
+          <p class="eyebrow warning-text">{$translator('join.emailFailedEyebrow')}</p>
+          <h2>{$translator('join.emailFailedTitle')}</h2>
           <p class="success-lede">
-            Tu plaza queda reservada, pero el correo de confirmación no salió.
-            Comprueba que <strong>{participantEmail}</strong> esté bien escrito y
-            vuelve a intentarlo.
+            {$translator('join.emailFailedLedeBefore')}<strong>{participantEmail}</strong>{$translator('join.emailFailedLedeAfter')}
           </p>
         {:else if outcome === 'ALREADY_PENDING'}
-          <p class="eyebrow">Revisa tu correo</p>
-          <h2>Ya te escribimos, {participantName}</h2>
+          <p class="eyebrow">{$translator('join.alreadyPendingEyebrow')}</p>
+          <h2>{$translator('join.alreadyPendingTitle', { name: participantName })}</h2>
           <p class="success-lede">
-            Te enviamos el enlace hace un momento a <strong>{participantEmail}</strong>.
-            Ábrelo para confirmar tu plaza; si no lo ves, mira en spam.
+            {$translator('join.alreadyPendingLedeBefore')}<strong>{participantEmail}</strong>{$translator('join.alreadyPendingLedeAfter')}
           </p>
         {:else}
-          <p class="eyebrow">Un paso más</p>
-          <h2>Confirma tu correo, {participantName}</h2>
+          <p class="eyebrow">{$translator('join.confirmEyebrow')}</p>
+          <h2>{$translator('join.confirmTitle', { name: participantName })}</h2>
           <p class="success-lede">
-            Tu plaza está reservada. Te hemos enviado un enlace a
-            <strong>{participantEmail}</strong>; ábrelo para entrar en el sorteo.
+            {$translator('join.confirmLedeBefore')}<strong>{participantEmail}</strong>{$translator('join.confirmLedeAfter')}
           </p>
         {/if}
 
@@ -164,31 +158,30 @@
         <div class="info-card warning-card">
           <h3>
             <AlertCircle size={17} aria-hidden="true" />
-            ¿Qué puedo hacer?
+            {$translator('join.emailFailedHelpTitle')}
           </h3>
           <p class="warning-copy">
-            Revisa la dirección y pulsa “Reenviar correo”. Si el problema sigue,
-            pide al organizador que te añada o prueba con otra cuenta de correo.
+            {$translator('join.emailFailedHelpBody')}
           </p>
         </div>
       {:else}
         <div class="info-card">
           <h3>
             <Mail size={17} aria-hidden="true" />
-            ¿Qué hago ahora?
+            {$translator('join.whatNowTitle')}
           </h3>
           <ol>
             <li>
               <span aria-hidden="true">1</span>
-              Abre el correo que te acabamos de enviar.
+              {$translator('join.whatNow1')}
             </li>
             <li>
               <span aria-hidden="true">2</span>
-              Pulsa “Confirmar mi plaza”.
+              {$translator('join.whatNow2')}
             </li>
             <li>
               <span aria-hidden="true">3</span>
-              Listo: ya estarás dentro del sorteo.
+              {$translator('join.whatNow3')}
             </li>
           </ol>
         </div>
@@ -196,9 +189,8 @@
         <div class="next-step">
           <Sparkles size={18} aria-hidden="true" />
           <p>
-            <strong>Sin confirmar no hay plaza</strong>
-            El enlace caduca en 48 horas. Si no llega, revisa spam o vuelve a
-            enviarlo desde aquí.
+            <strong>{$translator('join.noConfirmTitle')}</strong>
+            {$translator('join.noConfirmBody')}
           </p>
         </div>
       {/if}
@@ -213,15 +205,15 @@
           >
             {#if loading}
               <span class="spinner" aria-hidden="true"></span>
-              Reintentando…
+              {$translator('join.retrying')}
             {:else}
               <RefreshCw size={17} aria-hidden="true" />
-              Reenviar correo
+              {$translator('join.resend')}
             {/if}
           </button>
           <button type="button" class="btn btn-secondary btn-block" on:click={joinAnother}>
             <UserPlus size={17} aria-hidden="true" />
-            Probar con otro email
+            {$translator('join.tryAnotherEmail')}
           </button>
         </div>
       {:else}
@@ -231,7 +223,7 @@
           on:click={joinAnother}
         >
           <UserPlus size={17} aria-hidden="true" />
-          Unirme a otro intercambio
+          {$translator('join.joinAnother')}
         </button>
       {/if}
     </div>
@@ -241,21 +233,21 @@
         <Gift size={21} strokeWidth={1.8} />
       </span>
       <div>
-        <h2>Unirme a un intercambio</h2>
-        <p>Necesitas el código que te ha pasado el organizador.</p>
+        <h2>{$translator('join.headerTitle')}</h2>
+        <p>{$translator('join.headerSubtitle')}</p>
       </div>
     </div>
 
     {#if error}
       <div class="alert alert-error form-error" role="alert">
         <AlertCircle size={17} aria-hidden="true" />
-        <span>{error}</span>
+        <span>{$translator(error.key, error.params)}</span>
       </div>
     {/if}
 
     <form class="form-body" on:submit|preventDefault={joinGame}>
       <div class="field">
-        <label class="field-label" for="gameCode">Código del juego</label>
+        <label class="field-label" for="gameCode">{$translator('join.gameCodeLabel')}</label>
         <div class="input-wrap">
           <KeyRound class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -263,7 +255,7 @@
             class="input code-input"
             type="text"
             bind:value={gameCode}
-            placeholder="Ej. X8B3K9"
+            placeholder={$translator('join.gameCodePlaceholder')}
             required
             maxlength="10"
             autocomplete="off"
@@ -274,15 +266,15 @@
         </div>
         {#if gameCode.trim()}
           <p class="field-hint code-hint">
-            Te unirás al código <strong>{formattedGameCode}</strong>
+            <span>{$translator('join.codeHintJoinedBefore')}<strong>{formattedGameCode}</strong>{$translator('join.codeHintJoinedAfter')}</span>
           </p>
         {:else}
-          <p class="field-hint">Pídeselo al organizador del intercambio.</p>
+          <p class="field-hint">{$translator('join.codeHintMissing')}</p>
         {/if}
       </div>
 
       <div class="field">
-        <label class="field-label" for="participantName">Tu nombre</label>
+        <label class="field-label" for="participantName">{$translator('join.nameLabel')}</label>
         <div class="input-wrap">
           <User class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -290,7 +282,7 @@
             class="input"
             type="text"
             bind:value={participantName}
-            placeholder="Tu nombre completo"
+            placeholder={$translator('join.namePlaceholder')}
             required
             maxlength="50"
             autocomplete="name"
@@ -300,7 +292,7 @@
       </div>
 
       <div class="field">
-        <label class="field-label" for="participantEmail">Tu email</label>
+        <label class="field-label" for="participantEmail">{$translator('join.emailLabel')}</label>
         <div class="input-wrap">
           <Mail class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -308,7 +300,7 @@
             class="input"
             type="email"
             bind:value={participantEmail}
-            placeholder="tucorreo@ejemplo.com"
+            placeholder={$translator('join.emailPlaceholder')}
             required
             autocomplete="email"
             inputmode="email"
@@ -316,27 +308,26 @@
           />
         </div>
         <p class="field-hint">
-          Te enviaremos un correo para confirmar que es tuyo. Sin abrirlo no
-          entrarás en el sorteo.
+          {$translator('join.emailHint')}
         </p>
       </div>
 
       <div class="field">
         <label class="field-label" for="participantWishlist">
-          <span>Lista de deseos</span>
-          <span class="optional-tag">Opcional</span>
+          <span>{$translator('join.wishlistLabel')}</span>
+          <span class="optional-tag">{$translator('join.optional')}</span>
         </label>
         <textarea
           id="participantWishlist"
           class="input"
           bind:value={participantWishlist}
-          placeholder="¿Qué te gustaría recibir? Ej. libros, chocolate, una bufanda…"
+          placeholder={$translator('join.wishlistPlaceholder')}
           rows="4"
           maxlength="200"
           disabled={loading}
         ></textarea>
         <div class="field-foot">
-          <p class="field-hint">Da alguna pista, sin pasarte de presupuesto.</p>
+          <p class="field-hint">{$translator('join.wishlistHint')}</p>
           <span class="char-count">{participantWishlist.length}/200</span>
         </div>
       </div>
@@ -351,16 +342,15 @@
       >
         {#if loading}
           <span class="spinner" aria-hidden="true"></span>
-          <span>Uniéndome…</span>
+          <span>{$translator('join.submitting')}</span>
         {:else}
-          <span>Unirme al intercambio</span>
+          <span>{$translator('join.submit')}</span>
           <ArrowRight size={18} aria-hidden="true" />
         {/if}
       </button>
 
       <p class="form-note">
-        Te enviaremos un correo para confirmar tu plaza. Después recibirás aquí
-        tu amigo secreto.
+        {$translator('join.formNote')}
       </p>
     </form>
   {/if}

@@ -2,6 +2,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { Gift, Link2 } from 'lucide-svelte';
+  import { translator } from '$lib/i18n/index.svelte.js';
 
   // Export current active tab
   export let activeTab = 'join';
@@ -9,8 +10,8 @@
   const dispatch = createEventDispatcher();
 
   const tabs = [
-    { id: 'join', label: 'Unirme', icon: Link2 },
-    { id: 'create', label: 'Crear intercambio', icon: Gift }
+    { id: 'join', labelKey: 'tabs.join', icon: Link2 },
+    { id: 'create', labelKey: 'tabs.create', icon: Gift }
   ];
 
   /** @param {string} tabId */
@@ -20,7 +21,7 @@
   }
 </script>
 
-<div class="tab-navigation" role="tablist" aria-label="Acciones del organizador">
+<div class="tab-navigation" role="tablist" aria-label={$translator('tabs.aria')}>
   {#each tabs as tab (tab.id)}
     <button
       type="button"
@@ -31,7 +32,7 @@
       on:click={() => selectTab(tab.id)}
     >
       <svelte:component this={tab.icon} size={18} strokeWidth={1.9} aria-hidden="true" />
-      <span class="label">{tab.label}</span>
+      <span class="label">{$translator(tab.labelKey)}</span>
     </button>
   {/each}
 </div>

@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { API_URL } from '$lib/config';
+  import { t } from '$lib/i18n/index.svelte.js';
 
   const TIMEOUT_MS = 15000;
   const DOWN_RETRY_MS = 4000;
@@ -99,11 +100,11 @@
     <span class="dot" aria-hidden="true"></span>
     <span class="text">
       {#if status === 'up'}
-        Servidor conectado
+        {t('status.up')}
       {:else if slow}
-        El servidor está despertando, puede tardar un minuto
+        {t('status.slow')}
       {:else}
-        Servidor iniciándose, espera un momento
+        {t('status.starting')}
       {/if}
     </span>
   </div>
