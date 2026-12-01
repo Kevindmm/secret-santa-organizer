@@ -40,7 +40,7 @@ The UI is a single page with two tabs:
 1. **Unirme**: sends `POST /api/games/{code}/participants` with the participant data and wishlist. It is the default tab, because most visitors arrive with a code. The participant stays pending until they open the confirmation link sent by email.
 2. **Crear intercambio**: sends `POST /api/games` with the name, budget, date and organizer password, then shows the generated share code.
 
-The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and runs the draw with `POST /api/games/{code}/assign`. Listing participants and running the draw need only the game code. Before drawing, the panel asks the organizer to type `CONFIRMO` as a safety check. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. The organizer password is only requested when removing a participant or deleting the whole game, and it is sent in the `X-Game-Password` header.
+The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and runs the draw with `POST /api/games/{code}/assign`. Listing participants and running the draw need only the game code. Before drawing, the panel asks the organizer to type the current language's word (`CONFIRMO` in Spanish, `CONFIRM` in English) as a safety check. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. The organizer password is only requested when removing a participant or deleting the whole game, and it is sent in the `X-Game-Password` header.
 
 The confirmation link from the email opens `/confirmar?token=...`. That page calls `POST /api/participants/confirm` and shows whether the address was verified, the link expired or the draw already happened.
 
@@ -78,7 +78,7 @@ The password is required in the `X-Game-Password` header only for deletions:
 - removing a participant: `DELETE /api/games/{gameId}/participants/{participantId}`;
 - deleting the game: `DELETE /api/games/{gameId}`.
 
-Joining, listing participants, confirming an email and running the draw do not need it. The draw asks for a written confirmation in the UI instead (`CONFIRMO`, case-insensitive), but the API itself does not check the organizer password. A wrong or missing password on a deletion returns `403` with `{"error":"La contraseña de organizador no es correcta."}`.
+Joining, listing participants, confirming an email and running the draw do not need it. The draw asks for a written confirmation in the UI instead (`CONFIRMO` in Spanish, `CONFIRM` in English, case-insensitive), but the API itself does not check the organizer password. A wrong or missing password on a deletion returns `403` with `{"error":"La contraseña de organizador no es correcta."}`.
 
 Games created before this feature have `admin_password_hash = null`. They keep working exactly as before, without a password, so an upgrade does not lock anyone out of an existing game.
 

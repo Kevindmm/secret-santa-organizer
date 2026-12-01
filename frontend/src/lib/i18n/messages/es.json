@@ -157,6 +157,7 @@
   "santa.requirement3": "Quien no confirme su correo no entra en el sorteo",
   "santa.requirementsNote": "Al hacer el sorteo, cada participante confirmado recibe su asignación por email automáticamente.",
   "santa.drawConfirmTitle": "¿Hacer el sorteo ahora?",
+  "santa.drawConfirmWord": "CONFIRMO",
   "santa.drawConfirmBefore": "Escribe ",
   "santa.drawConfirmAfter": " para continuar. Se enviarán los correos con las asignaciones.",
   "santa.drawConfirmPlaceholder": "CONFIRMO",

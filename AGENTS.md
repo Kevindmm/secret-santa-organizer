@@ -51,7 +51,7 @@ npm run dev
 ## Security invariants
 
 - Organizer password: BCrypt hash only, sent as `X-Game-Password`, required ONLY for `DELETE /api/games/{id}/participants/{pid}` and `DELETE /api/games/{id}`. Legacy games have `admin_password_hash = null` and need no password.
-- Listing participants and `POST /api/games/{id}/assign` are intentionally unauthenticated; anyone with the game code can run the draw. The typed `CONFIRMO` check is client-side only, accepts exactly that one word case-insensitively (`ACEPTO` was removed), and is not authorization. A server-side guard is still unresolved.
+- Listing participants and `POST /api/games/{id}/assign` are intentionally unauthenticated; anyone with the game code can run the draw. The typed confirmation is client-side only and accepts one localized word, `CONFIRMO` (es) or `CONFIRM` (en), case-insensitively (`ACEPTO` was removed); it is not authorization. A server-side guard is still unresolved.
 - `GET /api/games` must NOT return game codes, only aggregate stats. Exposing codes would let anyone draw games now that the draw no longer asks for the password.
 - Never store the organizer password in `localStorage` or return it from the API.
 - Mask emails in API responses and logs (`an***@test.com`); HTML-escape names/wishlists in emails; never log the Brevo key or full addresses.
@@ -71,5 +71,5 @@ npm run dev
 ## Product rules
 
 - Default tab is join (`Unirme`), then create exchange.
-- The Santa panel opens from the header with only the game code, lists masked participants and their status, refreshes on focus, and runs the draw after the typed `CONFIRMO`.
+- The Santa panel opens from the header with only the game code, lists masked participants and their status, refreshes on focus, and runs the draw after typing `CONFIRMO` (es) or `CONFIRM` (en).
 - Deletions open a separate password gate and always require typing the password; it is not prefilled or remembered.

@@ -17,7 +17,7 @@
     X
   } from 'lucide-svelte';
   import { API_URL } from '$lib/config';
-  import { translator } from '$lib/i18n/index.svelte.js';
+  import { t, translator } from '$lib/i18n/index.svelte.js';
 
   const dispatch = createEventDispatcher();
 
@@ -145,7 +145,9 @@
 
   function confirmDraw() {
     const answer = drawConfirmation.trim().toLowerCase();
-    if (answer !== 'confirmo') {
+    // The UI asks for one word in the current language: CONFIRMO or CONFIRM.
+    const expected = t('santa.drawConfirmWord').trim().toLowerCase();
+    if (answer !== expected) {
       drawConfirmationError = 'santa.errConfirmation';
       return;
     }
@@ -674,7 +676,7 @@
               <div class="draw-confirm" role="group" aria-label={$translator('santa.drawConfirmTitle')}>
                 <p class="draw-confirm-title">{$translator('santa.drawConfirmTitle')}</p>
                 <p class="draw-confirm-copy">
-                  {$translator('santa.drawConfirmBefore')}<strong>CONFIRMO</strong>{$translator('santa.drawConfirmAfter')}
+                  {$translator('santa.drawConfirmBefore')}<strong>{$translator('santa.drawConfirmWord')}</strong>{$translator('santa.drawConfirmAfter')}
                 </p>
                 <div class="input-wrap">
                   <KeyRound class="input-icon" size={18} aria-hidden="true" />
