@@ -60,7 +60,7 @@ npm run dev
 ## Frontend
 
 - Mixed Svelte styles: `BackendStatus.svelte`, `LanguageToggle.svelte` and `routes/+layout.svelte` use runes; `ChristmasLayout`, both forms, `SantaPanel` and `TabNavigation` are legacy (`export let`, `createEventDispatcher`, `on:click`). Match each file's existing style; `on:click` is not allowed in a runes component.
-- i18n is custom, with no library. All user-facing copy lives in flat-key `frontend/src/lib/i18n/messages/es.json` and `en.json`; add every key to both; never hardcode UI strings.
+- i18n is custom, with no library. All user-facing copy lives in flat-key `frontend/src/lib/i18n/messages/es.json` and `en.json`; add every key and placeholder to both; never hardcode UI strings. `npm run check` runs `scripts/check-i18n.js`, which fails on key or placeholder drift.
 - In legacy-mode components (`export let`), translate templates with `$translator('key', { param })`, not `t()`. Svelte compiles direct `t()` calls there inside `untrack()`, so the template would keep the old language after a toggle. `t()` is tracked in runes components and in plain route pages without `export let`; `$translator` also works there. Keep the `translator` store in `lib/i18n/index.svelte.js` notified whenever the locale changes.
 - `es` is the source, fallback and default locale: a missing English key silently renders Spanish.
 - SSR locale flow must stay in sync: `hooks.server.js` reads the `locale` cookie or `Accept-Language`, `+layout.server.js` passes `data.locale`, `+layout.svelte` calls `initLocale`, and `app.html` contains the `<html lang="%lang%">` placeholder replaced by the hook.
