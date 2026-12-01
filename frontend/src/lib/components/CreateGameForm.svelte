@@ -92,14 +92,6 @@
       /** @type {{ gameId: string }} */
       const data = await response.json();
       successData = data;
-
-      // The creator's browser remembers the password, so the Santa panel can
-      // prefill it. Other admins will have to type the shared password.
-      try {
-        localStorage.setItem(`ss-admin-${data.gameId}`, adminPassword);
-      } catch {
-        // Private browsing or a full quota: the password still works if typed.
-      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       error =

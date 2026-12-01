@@ -111,30 +111,6 @@
   // Only confirmed participants enter the draw.
   $: confirmedParticipants = participants.filter((participant) => participant.confirmed !== false);
 
-  /** @param {string} code */
-  function readStoredPassword(code) {
-    if (!code) return '';
-    try {
-      return localStorage.getItem(`ss-admin-${code}`) || '';
-    } catch {
-      return '';
-    }
-  }
-
-  /** @param {string} code @param {string} password */
-  function storePassword(code, password) {
-    if (!code) return;
-    try {
-      if (password) {
-        localStorage.setItem(`ss-admin-${code}`, password);
-      } else {
-        localStorage.removeItem(`ss-admin-${code}`);
-      }
-    } catch {
-      // Private browsing or a full quota: the password still works if typed.
-    }
-  }
-
   // Format email for display (partially masked)
   /** @param {string | undefined} email */
   function formatEmail(email) {
@@ -280,7 +256,7 @@
     drawConfirmation = '';
     drawConfirmationError = null;
     deleteRequest = { kind: 'participant', participant };
-    deletePassword = readStoredPassword(normalizedAdminCode);
+    deletePassword = '';
     deletePasswordError = null;
   }
 
@@ -292,7 +268,7 @@
     drawConfirmation = '';
     drawConfirmationError = null;
     deleteRequest = { kind: 'game' };
-    deletePassword = readStoredPassword(normalizedAdminCode);
+    deletePassword = '';
     deletePasswordError = null;
   }
 
@@ -338,7 +314,6 @@
         return;
       }
 
-      storePassword(normalizedAdminCode, password);
       deleteRequest = null;
       deletePassword = '';
       await fetchParticipants(normalizedAdminCode);
@@ -373,7 +348,6 @@
         return;
       }
 
-      storePassword(normalizedAdminCode, '');
       dispatch('deleted', { gameCode: normalizedAdminCode });
       closePanel();
     } catch {

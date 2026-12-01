@@ -65,7 +65,7 @@ controller -> service -> repository -> PostgreSQL
 
 ### Organizer password
 
-Every new game is created with a password chosen by its creator (6 to 72 characters). Only a BCrypt hash is stored in `game.admin_password_hash`; the plain password never reaches the database or the logs. The creator's browser remembers it in `localStorage`, but it is never shown by the API, so other organizers must receive it separately.
+Every new game is created with a password chosen by its creator (6 to 72 characters). Only a BCrypt hash is stored in `game.admin_password_hash`; the plain password never reaches the database or the logs, and it is not stored in the browser either. The API never returns it, so other organizers must receive it separately.
 
 The password is required in the `X-Game-Password` header only for deletions:
 
