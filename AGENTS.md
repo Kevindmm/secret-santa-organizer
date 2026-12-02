@@ -40,7 +40,8 @@ npm run dev
 ## Backend
 
 - Flow: `controller -> service -> repository`; controllers return DTOs only.
-- `GameService` owns join/confirm/draw/delete rules. `GlobalExceptionHandler` maps domain exceptions to status codes.
+- `GameService` owns join/confirm/draw/delete rules. `GlobalExceptionHandler` maps domain exceptions to status codes and resolves their public text from `messages.properties` (Spanish default) or `messages_en.properties`. Domain exceptions implement `LocalizedException`; keep internal `super(...)` diagnostics in English.
+- API locale comes from `Accept-Language` (Spanish default), and responses set `Content-Language`. `application.properties` and the test properties both need `spring.messages.fallback-to-system-locale=false`; without it, a JVM with an English default picks `messages_en` for Spanish requests. Validation messages use `{validation.*}` keys and `ValidationConfig`'s locale-forcing interpolator.
 - Draw uses Sattolo's algorithm, needs at least 3 confirmed participants, never self-assigns, and sets `assignmentsDone`. Participant deletion is blocked after the draw; deleting the whole game is still allowed.
 - Only confirmed participants enter the draw. Double opt-in uses a 32-byte token, 48-hour expiry and a 2-minute resend cooldown; confirmation is `POST /api/participants/confirm`.
 - Local schema: Hibernate `ddl-auto=update`. Production schema: `ddl-auto=none` plus `server/src/main/resources/schema.sql`. A new column needs an idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` there in addition to the entity change.
@@ -66,7 +67,7 @@ npm run dev
 - `es` is the source, fallback and default locale: a missing English key silently renders Spanish.
 - SSR locale flow must stay in sync: `hooks.server.js` reads the `locale` cookie or `Accept-Language`, `+layout.server.js` passes `data.locale`, `+layout.svelte` calls `initLocale`, and `app.html` contains the `<html lang="%lang%">` placeholder replaced by the hook.
 - The choice persists in the `locale` cookie and `localStorage`; the header `LanguageToggle` switches instantly through a module `$state`.
-- UI copy is EN/ES, but backend errors and emails remain Spanish. The frontend maps raw Spanish API errors to translated generic messages (for example join `409`); keep doing that instead of displaying server text.
+- UI copy is EN/ES. Use `apiFetch` from `$lib/api` for every API request so the selected locale is sent as `Accept-Language`; do not call `fetch` directly. Backend errors and validation follow that header (Spanish default). Emails remain Spanish, and the UI still maps known failures to translated generic messages (for example join `409`) instead of displaying server text.
 - API base URL comes from `PUBLIC_API_URL` via `$env/dynamic/public`. Styling is plain CSS and mobile-first; do not add a UI framework.
 
 ## Product rules

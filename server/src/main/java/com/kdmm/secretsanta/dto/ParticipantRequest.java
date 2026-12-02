@@ -6,11 +6,15 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record ParticipantRequest(
-        @NotBlank @Size(max = 100) String name,
-        @NotBlank
-        @Email
-        @Size(max = 254)
-        @Pattern(regexp = "^[^\\r\\n]*$", message = "El email contiene caracteres no permitidos")
+        @NotBlank(message = "{validation.participant.name.required}")
+        @Size(max = 100, message = "{validation.participant.name.size}")
+        String name,
+        @NotBlank(message = "{validation.participant.email.required}")
+        @Email(message = "{validation.participant.email.invalid}")
+        @Size(max = 254, message = "{validation.participant.email.size}")
+        @Pattern(regexp = "^[^\\r\\n]*$",
+                message = "{validation.participant.email.pattern}")
         String email,
-        @Size(max = 1000) String wishList
+        @Size(max = 1000, message = "{validation.participant.wishList.size}")
+        String wishList
 ) {}

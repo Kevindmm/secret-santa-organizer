@@ -10,7 +10,7 @@
     MailCheck
   } from 'lucide-svelte';
   import ChristmasLayout from '$lib/components/ChristmasLayout.svelte';
-  import { API_URL } from '$lib/config';
+  import { apiFetch } from '$lib/api';
   import { t } from '$lib/i18n/index.svelte.js';
 
   /**
@@ -37,7 +37,7 @@
     }
 
     try {
-      const response = await fetch(`${API_URL}/api/participants/confirm`, {
+      const response = await apiFetch('/api/participants/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token })

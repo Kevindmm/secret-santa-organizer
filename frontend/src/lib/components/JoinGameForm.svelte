@@ -12,7 +12,7 @@
     User,
     UserPlus
   } from 'lucide-svelte';
-  import { API_URL } from '$lib/config';
+  import { apiFetch } from '$lib/api';
   import { translator } from '$lib/i18n/index.svelte.js';
 
   // State
@@ -53,7 +53,7 @@
     error = null;
 
     try {
-      const response = await fetch(`${API_URL}/api/games/${formattedGameCode}/participants`, {
+      const response = await apiFetch(`/api/games/${formattedGameCode}/participants`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

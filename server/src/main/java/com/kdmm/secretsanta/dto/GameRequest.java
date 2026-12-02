@@ -7,10 +7,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record GameRequest(
-        @NotBlank @Size(max = 100) String name,
-        @PositiveOrZero BigDecimal maxPrice,
+        @NotBlank(message = "{validation.game.name.required}")
+        @Size(max = 100, message = "{validation.game.name.size}")
+        String name,
+        @PositiveOrZero(message = "{validation.game.maxPrice.positive}")
+        BigDecimal maxPrice,
         LocalDate exchangeDate,
-        @NotBlank
-        @Size(min = 6, max = 72, message = "La contraseña debe tener entre 6 y 72 caracteres")
+        @NotBlank(message = "{validation.game.password.required}")
+        @Size(min = 6, max = 72, message = "{validation.game.password.size}")
         String adminPassword
 ) {}

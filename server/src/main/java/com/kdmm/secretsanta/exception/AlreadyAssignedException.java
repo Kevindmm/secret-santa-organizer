@@ -1,7 +1,13 @@
 package com.kdmm.secretsanta.exception;
 
-public class AlreadyAssignedException extends RuntimeException {
+public class AlreadyAssignedException extends RuntimeException implements LocalizedException {
+
     public AlreadyAssignedException(String gameId) {
-        super("Los amigo invisibles ya fueron asignados para el juego: " + gameId);
+        super("Game already assigned: " + gameId);
+    }
+
+    @Override
+    public String getMessageKey() {
+        return "error.game.alreadyAssigned";
     }
 }

@@ -1,5 +1,7 @@
 package com.kdmm.secretsanta.security;
 
+import com.kdmm.secretsanta.i18n.ApiMessages;
+import com.kdmm.secretsanta.i18n.RequestLocale;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,11 +9,18 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Applies rate limits to the actions that can trigger emails, create data or
@@ -29,6 +38,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final Duration DELETE_WINDOW = Duration.ofMinutes(1);
 
     private final RateLimiter rateLimiter;
+    private final ApiMessages messages;
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final boolean enabled;
     private final int createGamesPerHour;
     private final int joinPerMinute;
@@ -39,6 +50,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     public RateLimitFilter(
             RateLimiter rateLimiter,
+            ApiMessages messages,
             @Value("${app.rate-limit.enabled:true}") boolean enabled,
             @Value("${app.rate-limit.create-games-per-hour:5}") int createGamesPerHour,
             @Value("${app.rate-limit.join-per-minute:10}") int joinPerMinute,
@@ -47,6 +59,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             @Value("${app.rate-limit.delete-participant-per-minute:10}") int deleteParticipantPerMinute,
             @Value("${app.rate-limit.delete-game-per-minute:5}") int deleteGamePerMinute) {
         this.rateLimiter = rateLimiter;
+        this.messages = messages;
         this.enabled = enabled;
         this.createGamesPerHour = createGamesPerHour;
         this.joinPerMinute = joinPerMinute;
@@ -81,12 +94,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
             log.warn("Rate limit exceeded: rule={}, method={}, path={}, ip={}, maxRequests={}, windowSeconds={}",
                     limit.name(), request.getMethod(), path, clientIp(request),
                     limit.maxRequests(), limit.window().toSeconds());
-            response.setStatus(429);
-            response.setContentType("application/json");
-            response.setCharacterEncoding("UTF-8");
-            response.setHeader("Retry-After", String.valueOf(limit.window().toSeconds()));
-            response.getWriter().write(
-                    "{\"error\":\"Demasiadas solicitudes. Espera un momento antes de volver a intentarlo.\"}");
+            // This filter runs before Spring MVC, so LocaleContextHolder is not
+            // populated yet. Negotiate the header directly with the same
+            // fallback rules the rest of the API uses.
+            Locale locale = RequestLocale.from(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.setHeader(HttpHeaders.RETRY_AFTER,
+                    String.valueOf(limit.window().toSeconds()));
+            response.setHeader(HttpHeaders.CONTENT_LANGUAGE, locale.toLanguageTag());
+            objectMapper.writeValue(response.getWriter(),
+                    Map.of("error", messages.get(locale, "error.rateLimit")));
             return;
         }
 

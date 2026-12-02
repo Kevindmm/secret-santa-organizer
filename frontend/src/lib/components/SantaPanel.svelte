@@ -16,7 +16,7 @@
     Users,
     X
   } from 'lucide-svelte';
-  import { API_URL } from '$lib/config';
+  import { apiFetch } from '$lib/api';
   import { t, translator } from '$lib/i18n/index.svelte.js';
 
   const dispatch = createEventDispatcher();
@@ -75,8 +75,8 @@
     loadingParticipants = true;
 
     try {
-      const response = await fetch(
-        `${API_URL}/api/games/${gameCode.toUpperCase()}/participants`,
+      const response = await apiFetch(
+        `/api/games/${gameCode.toUpperCase()}/participants`,
         { signal: controller.signal }
       );
 
@@ -174,7 +174,7 @@
     const gameCode = adminGameCode.toUpperCase();
 
     try {
-      const response = await fetch(`${API_URL}/api/games/${gameCode}/assign`, {
+      const response = await apiFetch(`/api/games/${gameCode}/assign`, {
         method: 'POST'
       });
 
@@ -304,8 +304,8 @@
     deletePasswordError = null;
 
     try {
-      const response = await fetch(
-        `${API_URL}/api/games/${normalizedAdminCode}/participants/${participant.id}`,
+      const response = await apiFetch(
+        `/api/games/${normalizedAdminCode}/participants/${participant.id}`,
         { method: 'DELETE', headers: { 'X-Game-Password': password } }
       );
 
@@ -338,7 +338,7 @@
     deletePasswordError = null;
 
     try {
-      const response = await fetch(`${API_URL}/api/games/${normalizedAdminCode}`, {
+      const response = await apiFetch(`/api/games/${normalizedAdminCode}`, {
         method: 'DELETE',
         headers: { 'X-Game-Password': password }
       });

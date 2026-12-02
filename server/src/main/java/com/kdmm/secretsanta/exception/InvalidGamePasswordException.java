@@ -3,8 +3,14 @@ package com.kdmm.secretsanta.exception;
 /**
  * Wrong or missing organizer password for a protected game.
  */
-public class InvalidGamePasswordException extends RuntimeException {
+public class InvalidGamePasswordException extends RuntimeException implements LocalizedException {
+
     public InvalidGamePasswordException() {
-        super("La contraseña de organizador no es correcta.");
+        super("Invalid organizer password");
+    }
+
+    @Override
+    public String getMessageKey() {
+        return "error.game.password.invalid";
     }
 }

@@ -15,7 +15,7 @@
     Plus,
     Wallet
   } from 'lucide-svelte';
-  import { API_URL } from '$lib/config';
+  import { apiFetch } from '$lib/api';
   import { getLocale, translator } from '$lib/i18n/index.svelte.js';
 
   let gameName = '';
@@ -68,7 +68,7 @@
     error = null;
 
     try {
-      const response = await fetch(`${API_URL}/api/games`, {
+      const response = await apiFetch('/api/games', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

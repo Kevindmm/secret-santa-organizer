@@ -1,7 +1,13 @@
 package com.kdmm.secretsanta.exception;
 
-public class ParticipantNotFoundException extends RuntimeException {
+public class ParticipantNotFoundException extends RuntimeException implements LocalizedException {
+
     public ParticipantNotFoundException(Long participantId) {
-        super("Participante no encontrado con ID: " + participantId);
+        super("Participant not found: " + participantId);
+    }
+
+    @Override
+    public String getMessageKey() {
+        return "error.participant.notFound";
     }
 }
