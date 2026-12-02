@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS participant (
     confirmation_token VARCHAR(64),
     confirmation_sent_at TIMESTAMP,
     confirmation_token_expires_at TIMESTAMP,
+    preferred_language VARCHAR(8),
     game_id VARCHAR(255),
     CONSTRAINT fk_game FOREIGN KEY (game_id) REFERENCES game(id) ON DELETE CASCADE
 );
@@ -33,6 +34,8 @@ ALTER TABLE participant ADD COLUMN IF NOT EXISTS confirmed BOOLEAN DEFAULT true;
 ALTER TABLE participant ADD COLUMN IF NOT EXISTS confirmation_token VARCHAR(64);
 ALTER TABLE participant ADD COLUMN IF NOT EXISTS confirmation_sent_at TIMESTAMP;
 ALTER TABLE participant ADD COLUMN IF NOT EXISTS confirmation_token_expires_at TIMESTAMP;
+-- Language chosen at join time. Null for legacy rows, which fall back to Spanish.
+ALTER TABLE participant ADD COLUMN IF NOT EXISTS preferred_language VARCHAR(8);
 
 CREATE INDEX IF NOT EXISTS idx_participant_game ON participant(game_id);
 CREATE INDEX IF NOT EXISTS idx_participant_email ON participant(email);

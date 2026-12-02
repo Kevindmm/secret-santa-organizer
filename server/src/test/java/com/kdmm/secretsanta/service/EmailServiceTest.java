@@ -131,6 +131,29 @@ class EmailServiceTest {
     }
 
     @Test
+    void buildEmailJson_usesTheGiversPreferredLanguage() throws Exception {
+        Participant giver = participant(1L, "Ana", "ana@test.com");
+        giver.setPreferredLanguage("en");
+        Participant receiver = participant(2L, "Bruno", "bruno@test.com");
+
+        Game game = new Game("ABC12345");
+        game.setExchangeDate(LocalDate.of(2026, 12, 24));
+
+        JsonNode payload = objectMapper.readTree(
+                emailService.buildEmailJson(giver, receiver, game));
+
+        String html = payload.path("htmlContent").asText();
+        String text = payload.path("textContent").asText();
+
+        assertTrue(html.contains("<html lang=\"en\">"));
+        assertTrue(html.contains("Your assigned person"));
+        assertTrue(html.contains("24 December 2026"));
+        assertFalse(html.contains("Tu persona asignada"));
+        assertTrue(text.contains("The draw is done"));
+        assertTrue(payload.path("subject").asText().contains("Your Secret Santa"));
+    }
+
+    @Test
     void sendAssignment_doesNotCallBrevoWhenSenderIsMissing() {
         EmailService withoutSender =
                 new EmailService(objectMapper, "test-api-key", "   ", "Secret Santa");
@@ -178,7 +201,8 @@ class EmailServiceTest {
                 "Ana <script>alert('x')</script>\nBcc: evil@test.com",
                 "ana@test.com",
                 "<b>Navidad</b>",
-                "https://app.test/confirmar?token=abc_DEF-123");
+                "https://app.test/confirmar?token=abc_DEF-123",
+                "es");
         JsonNode payload = objectMapper.readTree(json);
 
         assertEquals("ana@test.com", payload.path("to").get(0).path("email").asText());
@@ -201,7 +225,7 @@ class EmailServiceTest {
     void buildConfirmationEmailJson_encodesTemplateBracesInUserContent() throws Exception {
         JsonNode payload = objectMapper.readTree(emailService.buildConfirmationEmailJson(
                 "{{URL}}", "ana@test.com", "{{FOOTER}}",
-                "https://app.test/confirmar?token=abc"));
+                "https://app.test/confirmar?token=abc", "es"));
 
         String html = payload.path("htmlContent").asText();
         assertTrue(html.contains("&#123;&#123;URL&#125;&#125;"),
@@ -211,9 +235,23 @@ class EmailServiceTest {
     }
 
     @Test
+    void buildConfirmationEmailJson_usesTheRequestedLanguage() throws Exception {
+        JsonNode payload = objectMapper.readTree(emailService.buildConfirmationEmailJson(
+                "Ana", "ana@test.com", "Navidad",
+                "https://app.test/confirmar?token=abc", "en"));
+
+        String html = payload.path("htmlContent").asText();
+
+        assertTrue(html.contains("<html lang=\"en\">"));
+        assertTrue(html.contains("Confirm your spot"));
+        assertFalse(html.contains("Confirma tu plaza"));
+        assertTrue(payload.path("subject").asText().contains("Confirm your spot"));
+    }
+
+    @Test
     void buildConfirmationEmailJson_rejectsNonHttpLinks() {
         assertThrows(IllegalArgumentException.class, () -> emailService.buildConfirmationEmailJson(
-                "Ana", "ana@test.com", "Navidad", "javascript:alert(1)"));
+                "Ana", "ana@test.com", "Navidad", "javascript:alert(1)", "es"));
     }
 
     @Test
@@ -222,7 +260,7 @@ class EmailServiceTest {
                 new EmailService(objectMapper, "test-api-key", "   ", "Secret Santa");
 
         assertFalse(withoutSender.sendJoinConfirmation(
-                "Ana", "ana@test.com", "Navidad", "https://app.test/confirmar?token=abc").join());
+                "Ana", "ana@test.com", "Navidad", "https://app.test/confirmar?token=abc", "es").join());
     }
 
     private static Participant participant(long id, String name, String email) {

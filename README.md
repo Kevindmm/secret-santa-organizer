@@ -52,7 +52,7 @@ A small status widget in the header polls `/actuator/health` on page load and sh
 
 The interface is available in Spanish and English. Spanish is the default and the fallback. On the first visit the server picks the language from the `locale` cookie or, if it is missing, from the browser's `Accept-Language` header, and renders `<html lang="...">` accordingly, so there is no flash of the wrong language. The `EN` / `ES` toggle in the header switches instantly without a reload and stores the choice in the same cookie and in `localStorage`.
 
-Translations live in `frontend/src/lib/i18n/messages/es.json` and `en.json` as flat key/value dictionaries. Components call `t('key', { placeholder })` from `frontend/src/lib/i18n`; legacy-mode components use `$translator(...)` so their templates react to the toggle. Adding a string means adding the key and its placeholders to both files; `npm run check` fails if the dictionaries drift apart. API errors and validation messages also follow the language selected in the app through the `Accept-Language` request header (Spanish by default, English when requested), and the response echoes it in `Content-Language`. Emails remain in Spanish. The UI still maps known API failures to translated messages.
+Translations live in `frontend/src/lib/i18n/messages/es.json` and `en.json` as flat key/value dictionaries. Components call `t('key', { placeholder })` from `frontend/src/lib/i18n`; legacy-mode components use `$translator(...)` so their templates react to the toggle. Adding a string means adding the key and its placeholders to both files; `npm run check` fails if the dictionaries drift apart. API errors and validation messages also follow the language selected in the app through the `Accept-Language` request header (Spanish by default, English when requested), and the response echoes it in `Content-Language`. Emails use the language each participant had selected when they joined, not the organizer's language at draw time: confirmation and assignment messages exist in Spanish and English, and legacy participants without a stored language receive Spanish. The UI still maps known API failures to translated messages.
 
 ### Backend
 
@@ -109,6 +109,7 @@ Once the draw is done, the game is marked as assigned and participants can no lo
 - Full email addresses are never returned by the API; `ParticipantDTO` masks them (for example `an***@test.com`).
 - Logs use masked addresses plus the `messageId` that Brevo returns for each accepted message, which can be searched in the Brevo dashboard.
 - User-provided names and wishlists are HTML-escaped before being inserted into the email.
+- Confirmation and assignment emails use the language stored with the participant at join time (`preferred_language`). Existing participants without it, or joins without a language header, receive Spanish; the organizer's language at draw time does not override it.
 - The Brevo payload is built with Jackson, so quotes or line breaks cannot break the JSON.
 - Emails are sent in parallel through HTTPS requests; the API key is never logged.
 - Rate limits and a maximum of 100 participants per game reduce abuse of the email flow.
@@ -137,7 +138,7 @@ Without credentials, local runs simply skip delivery: the draw succeeds and the 
 | `DELETE` | `/api/games/{gameId}/participants/{participantId}` | Remove a participant before the draw (`X-Game-Password` required) |
 | `DELETE` | `/api/games/{gameId}` | Delete a game and all its participants (`X-Game-Password` required) |
 
-Game codes are 8 characters, uppercase. Requests and responses use JSON. Send `Accept-Language: es` or `Accept-Language: en` to choose the language of error and validation messages; without the header, or with an unsupported language, the API answers in Spanish and returns the chosen language in `Content-Language`.
+Game codes are 8 characters, uppercase. Requests and responses use JSON. Send `Accept-Language: es` or `Accept-Language: en` to choose the language of error and validation messages; without the header, or with an unsupported language, the API answers in Spanish and returns the chosen language in `Content-Language`. When joining, the same header is stored with the participant and selects the language of their confirmation and assignment emails.
 
 Quick check once the backend is running:
 

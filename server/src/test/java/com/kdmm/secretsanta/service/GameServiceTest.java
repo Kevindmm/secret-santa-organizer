@@ -25,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,6 +35,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -611,7 +613,7 @@ class GameServiceTest {
         when(gameRepo.findJoinStats(GAME_ID, "ana@test.com"))
                 .thenReturn(Optional.of(joinStats(false, 0, 0, 0)));
         when(gameRepo.getReferenceById(GAME_ID)).thenReturn(game);
-        when(emailService.sendJoinConfirmation(anyString(), anyString(), anyString(), anyString()))
+        when(emailService.sendJoinConfirmation(anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
         ParticipantRequest request = new ParticipantRequest(
@@ -638,8 +640,36 @@ class GameServiceTest {
 
         ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
         verify(emailService).sendJoinConfirmation(
-                eq("Ana"), eq("ana@test.com"), eq("Navidad en casa"), url.capture());
+                eq("Ana"), eq("ana@test.com"), eq("Navidad en casa"), url.capture(),
+                anyString());
         assertTrue(url.getValue().startsWith(FRONTEND_URL + "/confirmar?token="));
+    }
+
+    @Test
+    @DisplayName("El idioma del navegador se guarda con el participante")
+    void addParticipant_storesPreferredLanguage() {
+        LocaleContextHolder.setLocale(Locale.ENGLISH);
+        try {
+            Game game = game(GAME_ID, false);
+            when(gameRepo.findJoinStats(GAME_ID, "ana@test.com"))
+                    .thenReturn(Optional.of(joinStats(false, 0, 0, 0)));
+            when(gameRepo.getReferenceById(GAME_ID)).thenReturn(game);
+            when(emailService.sendJoinConfirmation(
+                    anyString(), anyString(), anyString(), anyString(), anyString()))
+                    .thenReturn(CompletableFuture.completedFuture(true));
+
+            gameService.addParticipant(GAME_ID, new ParticipantRequest(
+                    "Ana", "ana@test.com", null));
+
+            ArgumentCaptor<Participant> captor = ArgumentCaptor.forClass(Participant.class);
+            verify(participantRepo, times(2)).save(captor.capture());
+            assertEquals("en", captor.getAllValues().get(0).getPreferredLanguage());
+            verify(emailService).sendJoinConfirmation(
+                    eq("Ana"), eq("ana@test.com"), eq("Navidad en casa"),
+                    anyString(), eq("en"));
+        } finally {
+            LocaleContextHolder.resetLocaleContext();
+        }
     }
 
     @Test
@@ -649,7 +679,7 @@ class GameServiceTest {
         when(gameRepo.findJoinStats(GAME_ID, "ana@test.com"))
                 .thenReturn(Optional.of(joinStats(false, 0, 0, 0)));
         when(gameRepo.getReferenceById(GAME_ID)).thenReturn(game);
-        when(emailService.sendJoinConfirmation(anyString(), anyString(), anyString(), anyString()))
+        when(emailService.sendJoinConfirmation(anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(false));
 
         JoinResult result = gameService.addParticipant(GAME_ID, new ParticipantRequest(
@@ -673,7 +703,7 @@ class GameServiceTest {
                 .thenReturn(Optional.of(joinStats(false, 1, 1, 0)));
         when(participantRepo.findByGameIdAndEmail(GAME_ID, "ana@test.com"))
                 .thenReturn(Optional.of(existing));
-        when(emailService.sendJoinConfirmation(anyString(), anyString(), anyString(), anyString()))
+        when(emailService.sendJoinConfirmation(anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
         JoinResult result = gameService.addParticipant(GAME_ID, new ParticipantRequest(

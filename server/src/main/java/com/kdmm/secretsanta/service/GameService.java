@@ -24,6 +24,7 @@ import com.kdmm.secretsanta.util.EmailMasker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -154,6 +155,9 @@ public class GameService {
             participant.setWishList(normalizeWishList(request.wishList()));
         }
 
+        // The browser toggle is sent as Accept-Language, so each participant's
+        // emails follow the language they actually chose.
+        participant.setPreferredLanguage(currentLanguage());
         return startConfirmation(participant, stats.name());
     }
 
@@ -476,7 +480,8 @@ public class GameService {
     private boolean sendConfirmation(Participant participant, String gameName, String url) {
         try {
             CompletableFuture<Boolean> delivery = emailService.sendJoinConfirmation(
-                    participant.getName(), participant.getEmail(), gameName, url);
+                    participant.getName(), participant.getEmail(), gameName, url,
+                    participant.getPreferredLanguage());
             return delivery != null
                     && Boolean.TRUE.equals(delivery.get(CONFIRMATION_WAIT_SECONDS, TimeUnit.SECONDS));
         } catch (InterruptedException e) {
@@ -507,6 +512,10 @@ public class GameService {
 
     private static String normalizeGameCode(String gameCode) {
         return gameCode == null ? null : gameCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static String currentLanguage() {
+        return "en".equals(LocaleContextHolder.getLocale().getLanguage()) ? "en" : "es";
     }
 
     private static String normalizeEmail(String email) {

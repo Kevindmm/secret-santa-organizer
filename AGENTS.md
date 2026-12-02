@@ -48,6 +48,7 @@ npm run dev
 - `participant` has a unique `(game_id, email)` index (`ux_participant_game_email`). Emails are normalized to lowercase before insert; keep the entity annotation and `schema.sql` index in sync. A duplicate insert during a concurrent join is caught and returned as `ALREADY_PENDING`.
 - CORS is configured in two places: `config/CorsWebConfig.java` for `/api/**` and `management.endpoints.web.cors.*` in `application.properties` (mirrored in test properties). Actuator still allows `https://*.vercel.app`; tighten both if CORS changes.
 - Email goes through the Brevo HTTP API, not SMTP. Missing or invalid mail config must not break startup or the draw; the draw response reports `emailsDispatched`. Keep `EmailConfig.java` even though `EmailService` uses Brevo HTTP.
+- `Participant.preferredLanguage` is stored at join time from `Accept-Language` (`en` or `es`; null/legacy falls back to Spanish). Confirmation and assignment email copy lives in `EmailCopy`; assignment emails use the giver's stored language, not the organizer's draw-time locale. `schema.sql` must keep the `preferred_language` column.
 - Keep `PasswordConfig` at BCrypt's default cost. Making cost/pepper configurable is deliberately deferred.
 
 ## Security invariants
@@ -67,7 +68,7 @@ npm run dev
 - `es` is the source, fallback and default locale: a missing English key silently renders Spanish.
 - SSR locale flow must stay in sync: `hooks.server.js` reads the `locale` cookie or `Accept-Language`, `+layout.server.js` passes `data.locale`, `+layout.svelte` calls `initLocale`, and `app.html` contains the `<html lang="%lang%">` placeholder replaced by the hook.
 - The choice persists in the `locale` cookie and `localStorage`; the header `LanguageToggle` switches instantly through a module `$state`.
-- UI copy is EN/ES. Use `apiFetch` from `$lib/api` for every API request so the selected locale is sent as `Accept-Language`; do not call `fetch` directly. Backend errors and validation follow that header (Spanish default). Emails remain Spanish, and the UI still maps known failures to translated generic messages (for example join `409`) instead of displaying server text.
+- UI copy is EN/ES. Use `apiFetch` from `$lib/api` for every API request so the selected locale is sent as `Accept-Language`; do not call `fetch` directly. Backend errors and validation follow that header (Spanish default). Confirmation and assignment emails follow the language stored with each participant at join time (Spanish for legacy rows); the UI still maps known failures to translated generic messages (for example join `409`) instead of displaying server text.
 - API base URL comes from `PUBLIC_API_URL` via `$env/dynamic/public`. Styling is plain CSS and mobile-first; do not add a UI framework.
 
 ## Product rules

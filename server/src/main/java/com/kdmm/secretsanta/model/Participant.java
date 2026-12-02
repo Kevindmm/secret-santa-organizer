@@ -16,6 +16,14 @@ public class Participant {
     private String email;
     private String wishList;
 
+    /**
+     * Language chosen in the browser when the participant joined. Used for the
+     * confirmation and assignment emails; legacy rows are null and fall back to
+     * Spanish.
+     */
+    @Column(length = 8)
+    private String preferredLanguage;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "game_id")
     private Game game;
@@ -49,6 +57,11 @@ public class Participant {
 
     public String getWishList() { return wishList; }
     public void setWishList(String wishList) { this.wishList = wishList; }
+
+    public String getPreferredLanguage() { return preferredLanguage; }
+    public void setPreferredLanguage(String preferredLanguage) {
+        this.preferredLanguage = preferredLanguage;
+    }
 
     public Game getGame() { return game; }
     public void setGame(Game game) { this.game = game; }

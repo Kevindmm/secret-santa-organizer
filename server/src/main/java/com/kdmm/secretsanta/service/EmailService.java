@@ -39,6 +39,8 @@ public class EmailService {
     private static final int MAX_CONCURRENT_EMAILS = 4;
     private static final DateTimeFormatter SPANISH_DATE =
             DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-ES"));
+    private static final DateTimeFormatter ENGLISH_DATE =
+            DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -192,7 +194,8 @@ public class EmailService {
     public CompletableFuture<Boolean> sendJoinConfirmation(String recipientName,
                                                            String recipientEmail,
                                                            String gameName,
-                                                           String confirmationUrl) {
+                                                           String confirmationUrl,
+                                                           String language) {
         String maskedRecipient = EmailMasker.mask(recipientEmail);
 
         if (unavailableReason != null) {
@@ -217,7 +220,7 @@ public class EmailService {
 
         try {
             String jsonBody = buildConfirmationEmailJson(
-                    recipientName, recipientEmail, gameName, confirmationUrl);
+                    recipientName, recipientEmail, gameName, confirmationUrl, language);
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(BREVO_API_URL))
@@ -292,18 +295,20 @@ public class EmailService {
     String buildConfirmationEmailJson(String recipientName,
                                       String recipientEmail,
                                       String gameName,
-                                      String confirmationUrl) throws JacksonException {
+                                      String confirmationUrl,
+                                      String language) throws JacksonException {
+        EmailCopy copy = EmailCopy.forLanguage(language);
         String plainName = singleLine(recipientName);
         String plainGameName = singleLine(gameName);
         String url = requireHttpUrl(confirmationUrl);
 
-        String greetingPlain = plainName.isEmpty() ? "\u00A1Hola!" : "\u00A1Hola, " + plainName + "!";
+        String greetingPlain = plainName.isEmpty()
+                ? copy.greetingNoName() : copy.greetingWithName().formatted(plainName);
         String gamePhrase = plainGameName.isEmpty()
-                ? "un amigo invisible"
+                ? copy.noGamePhrase()
                 : "\"" + plainGameName + "\"";
-        String bodyPlain = "Has pedido unirte a " + gamePhrase
-                + ". Confirma que este correo es tuyo para entrar en el sorteo.";
-        String footerPlain = "Si no has sido t\u00FA, ignora este correo: sin confirmar no entrar\u00E1s en el sorteo.";
+        String bodyPlain = copy.confirmationBody().formatted(gamePhrase);
+        String footerPlain = copy.confirmationFooter();
 
         // User content is escaped before it enters the template. Braces are also
         // encoded so a name such as "{{URL}}" cannot break the placeholders.
@@ -314,18 +319,18 @@ public class EmailService {
 
         String htmlContent = """
                 <!DOCTYPE html>
-                <html lang="es">
+                <html lang="{{LANG}}">
                 <head>
                     <meta charset="UTF-8">
                     <meta name="viewport" content="width=device-width, initial-scale=1">
                     <meta name="x-apple-disable-message-reformatting">
                     <meta name="color-scheme" content="light">
                     <meta name="supported-color-schemes" content="light">
-                    <title>Confirma tu plaza</title>
+                    <title>{{TITLE}}</title>
                 </head>
                 <body style="margin:0;padding:0;background-color:#f3eee4;">
                     <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f3eee4;">
-                        Abre este correo para confirmar tu plaza en el amigo invisible.
+                        {{PREHEADER}}
                     </div>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3eee4;">
                         <tr>
@@ -337,7 +342,7 @@ public class EmailService {
                                     <tr>
                                         <td bgcolor="#123f2a" style="background-color:#123f2a;background-image:linear-gradient(135deg,#123f2a 0%,#1c5c3d 100%);padding:32px 30px;">
                                             <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;color:#e9cb7b;">Secret Santa Organizer</p>
-                                            <h1 style="margin:12px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.22;color:#ffffff;">Confirma tu plaza</h1>
+                                            <h1 style="margin:12px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.22;color:#ffffff;">{{HEADING}}</h1>
                                         </td>
                                     </tr>
                                     <tr>
@@ -351,7 +356,7 @@ public class EmailService {
                                             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                                                 <tr>
                                                     <td bgcolor="#b83c38" style="border-radius:10px;">
-                                                        <a href="{{URL}}" style="display:inline-block;padding:15px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">Confirmar mi plaza</a>
+                                                        <a href="{{URL}}" style="display:inline-block;padding:15px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">{{BUTTON}}</a>
                                                     </td>
                                                 </tr>
                                             </table>
@@ -359,26 +364,33 @@ public class EmailService {
                                     </tr>
                                     <tr>
                                         <td style="padding:16px 30px 30px 30px;font-family:Arial,Helvetica,sans-serif;">
-                                            <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:#7f9187;">Si el bot\u00F3n no funciona, copia este enlace en tu navegador:</p>
+                                            <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:#7f9187;">{{LINK_HINT}}</p>
                                             <p style="margin:0 0 20px;font-size:12px;line-height:1.6;word-break:break-all;"><a href="{{URL}}" style="color:#1c5c3d;">{{URL}}</a></p>
                                             <p style="margin:0;padding-top:16px;border-top:1px solid #e8e0d2;font-size:12px;line-height:1.6;color:#6b7f74;">{{FOOTER}}</p>
                                         </td>
                                     </tr>
                                 </table>
-                                <p style="margin:18px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#7f9187;text-align:center;">Hecho con cari\u00F1o para que nadie se quede sin regalo.</p>
+                                <p style="margin:18px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#7f9187;text-align:center;">{{CARD_FOOTER}}</p>
                             </td>
                         </tr>
                     </table>
                 </body>
                 </html>
-                """.replace("{{GREETING}}", safeGreeting)
+                """.replace("{{LANG}}", copy.language())
+                .replace("{{TITLE}}", copy.confirmationHtmlTitle())
+                .replace("{{PREHEADER}}", copy.confirmationPreheader())
+                .replace("{{HEADING}}", copy.confirmationHeading())
+                .replace("{{BUTTON}}", copy.confirmationButton())
+                .replace("{{LINK_HINT}}", copy.confirmationLinkHint())
+                .replace("{{CARD_FOOTER}}", copy.confirmationCardFooter())
+                .replace("{{GREETING}}", safeGreeting)
                 .replace("{{BODY}}", safeBody)
                 .replace("{{FOOTER}}", safeFooter)
                 .replace("{{URL}}", safeUrl);
 
         String text = greetingPlain + "\n\n"
-                + "Has pedido unirte a " + gamePhrase
-                + ". Confirma tu plaza abriendo este enlace:\n\n"
+                + bodyPlain + "\n\n"
+                + copy.confirmationTextAction() + "\n\n"
                 + url + "\n\n"
                 + footerPlain;
 
@@ -391,8 +403,8 @@ public class EmailService {
                 "email", recipientEmail == null ? "" : recipientEmail,
                 "name", plainName)));
         payload.put("subject", plainGameName.isEmpty()
-                ? "Confirma tu plaza en el amigo invisible"
-                : "Confirma tu plaza en \"" + plainGameName + "\"");
+                ? copy.confirmationSubjectNoGame()
+                : copy.confirmationSubjectWithGame().formatted(plainGameName));
         payload.put("htmlContent", htmlContent);
         payload.put("textContent", text);
 
@@ -416,8 +428,9 @@ public class EmailService {
     // Package-private so the payload (escaping) can be unit tested.
     String buildEmailJson(Participant giver, Participant receiver, Game game)
             throws JacksonException {
+        EmailCopy copy = EmailCopy.forLanguage(giver.getPreferredLanguage());
         String wishList = receiver.getWishList() != null && !receiver.getWishList().isBlank()
-                ? truncate(receiver.getWishList(), 800) : "No ha compartido lista de deseos";
+                ? truncate(receiver.getWishList(), 800) : copy.wishListEmpty();
 
         // User-provided values are HTML-escaped before being embedded in the email.
         String plainGiverName = singleLine(giver.getName());
@@ -434,37 +447,40 @@ public class EmailService {
                 : game.getMaxPrice().stripTrailingZeros().toPlainString() + " \u20AC";
         String exchangeDate = game.getExchangeDate() == null
                 ? null
-                : game.getExchangeDate().format(SPANISH_DATE);
+                : game.getExchangeDate().format(
+                        "en".equals(copy.language()) ? ENGLISH_DATE : SPANISH_DATE);
         String seasonYear = game.getExchangeDate() == null
                 ? "" : " " + game.getExchangeDate().getYear();
 
         String greeting = safeGiverName.isEmpty()
-                ? "\u00A1Hola!" : "\u00A1Hola, " + safeGiverName + "!";
+                ? copy.greetingNoName()
+                : copy.greetingWithName().formatted(safeGiverName);
         String plainGreeting = plainGiverName.isEmpty()
-                ? "\u00A1Hola!" : "\u00A1Hola, " + plainGiverName + "!";
+                ? copy.greetingNoName()
+                : copy.greetingWithName().formatted(plainGiverName);
 
         StringBuilder details = new StringBuilder();
         if (!safeGameName.isEmpty()) {
-            details.append(detailRow("Partida", safeGameName));
+            details.append(detailRow(copy.detailGame(), safeGameName));
         }
-        details.append(detailRow("Lista de deseos", safeWishList));
+        details.append(detailRow(copy.detailWishList(), safeWishList));
         if (price != null) {
-            details.append(detailRow("Presupuesto m\u00E1ximo", price));
+            details.append(detailRow(copy.detailPrice(), price));
         }
         if (exchangeDate != null) {
-            details.append(detailRow("Fecha del intercambio", exchangeDate));
+            details.append(detailRow(copy.detailDate(), exchangeDate));
         }
 
         String htmlContent = """
                 <!DOCTYPE html>
-                <html lang="es">
+                <html lang="{{LANG}}">
                 <head>
                     <meta charset="UTF-8">
                     <meta name="viewport" content="width=device-width, initial-scale=1">
                     <meta name="x-apple-disable-message-reformatting">
                     <meta name="color-scheme" content="light">
                     <meta name="supported-color-schemes" content="light">
-                    <title>Tu amigo invisible</title>
+                    <title>{{TITLE}}</title>
                     <style>
                         @media only screen and (max-width: 620px) {
                             .wrap { padding: 16px 10px 26px 10px !important; }
@@ -478,7 +494,7 @@ public class EmailService {
                 </head>
                 <body style="margin:0;padding:0;background-color:#f3eee4;">
                     <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f3eee4;">
-                        Ya tienes tu amigo invisible. Abre este correo para ver a qui\u00E9n regalas.
+                        {{PREHEADER}}
                     </div>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3eee4;">
                         <tr>
@@ -495,7 +511,7 @@ public class EmailService {
                                                     <td align="right" style="font-size:15px;letter-spacing:5px;color:#5c9077;">\u2744 \u2744 \u2744</td>
                                                 </tr>
                                                 <tr>
-                                                    <td colspan="2" class="title" style="padding-top:12px;font-family:Georgia,'Times New Roman',serif;font-size:32px;line-height:1.22;color:#ffffff;">Tu amigo invisible<span style="color:#e9cb7b;">{{YEAR}}</span></td>
+                                                    <td colspan="2" class="title" style="padding-top:12px;font-family:Georgia,'Times New Roman',serif;font-size:32px;line-height:1.22;color:#ffffff;">{{HEADING}}<span style="color:#e9cb7b;">{{YEAR}}</span></td>
                                                 </tr>
                                                 <tr>
                                                     <td colspan="2" style="padding-top:20px;">
@@ -504,7 +520,7 @@ public class EmailService {
                                                                 <td width="38" style="font-size:0;line-height:0;">
                                                                     <div style="width:34px;height:1px;background-color:#4f8266;font-size:0;line-height:0;">&#8203;</div>
                                                                 </td>
-                                                                <td style="padding-left:10px;font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:1px;color:#a9c9b6;">El sorteo ya est\u00E1 hecho</td>
+                                                                <td style="padding-left:10px;font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:1px;color:#a9c9b6;">{{SUBTITLE}}</td>
                                                             </tr>
                                                         </table>
                                                     </td>
@@ -515,7 +531,7 @@ public class EmailService {
                                     <tr>
                                         <td class="px" style="padding:32px 32px 0 32px;font-family:Arial,Helvetica,sans-serif;">
                                             <p style="margin:0 0 10px 0;font-size:18px;line-height:1.5;font-weight:bold;color:#1b2a22;">{{GREETING}}</p>
-                                            <p style="margin:0 0 26px 0;font-size:15px;line-height:1.65;color:#5b6b62;">Ya tienes tu asignaci\u00F3n. Marca este correo como favorito: es tu \u00FAnica copia y lo necesitar\u00E1s el d\u00EDa del intercambio.</p>
+                                            <p style="margin:0 0 26px 0;font-size:15px;line-height:1.65;color:#5b6b62;">{{INTRO}}</p>
                                         </td>
                                     </tr>
                                     <tr>
@@ -525,14 +541,14 @@ public class EmailService {
                                                     <td class="tag" style="padding:24px 26px;">
                                                         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                                             <tr>
-                                                                <td colspan="2" style="font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:#a4584f;padding-bottom:10px;">Tu persona asignada</td>
+                                                                <td colspan="2" style="font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:#a4584f;padding-bottom:10px;">{{ASSIGNED_LABEL}}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td class="name" valign="middle" style="font-family:Georgia,'Times New Roman',serif;font-size:31px;line-height:1.25;font-weight:bold;color:#b83c38;">{{RECEIVER}}</td>
                                                                 <td valign="middle" align="right" width="52" style="font-size:28px;line-height:1;">\uD83C\uDF81</td>
                                                             </tr>
                                                             <tr>
-                                                                <td colspan="2" style="padding-top:12px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#8a6d3f;">Solo para tus ojos: guarda el secreto hasta el d\u00EDa del intercambio.</td>
+                                                                <td colspan="2" style="padding-top:12px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#8a6d3f;">{{SECRET_NOTE}}</td>
                                                             </tr>
                                                         </table>
                                                     </td>
@@ -549,11 +565,11 @@ public class EmailService {
                                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#fbf5e4;border-left:4px solid #e0c179;border-radius:4px 12px 12px 4px;">
                                                 <tr>
                                                     <td style="padding:20px 22px;">
-                                                        <p style="margin:0 0 10px 0;font-size:10px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:#93722f;">Tres consejos</p>
+                                                        <p style="margin:0 0 10px 0;font-size:10px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:#93722f;">{{TIPS_TITLE}}</p>
                                                         <p style="margin:0;font-size:15px;line-height:1.9;color:#4a4a3a;">
-                                                            <span style="color:#c9a44f;">\u2726</span> S\u00E9 creativo con el regalo.<br>
-                                                            <span style="color:#c9a44f;">\u2726</span> Lo importante es el detalle.<br>
-                                                            <span style="color:#c9a44f;">\u2726</span> Mant\u00E9n el secreto: es parte de la gracia.
+                                                            <span style="color:#c9a44f;">\u2726</span> {{TIP1}}<br>
+                                                            <span style="color:#c9a44f;">\u2726</span> {{TIP2}}<br>
+                                                            <span style="color:#c9a44f;">\u2726</span> {{TIP3}}
                                                         </p>
                                                     </td>
                                                 </tr>
@@ -565,7 +581,7 @@ public class EmailService {
                                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                                 <tr>
                                                     <td style="border-top:1px solid #e8e0d2;padding-top:20px;">
-                                                        <p style="margin:0 0 12px 0;font-size:13px;line-height:1.65;color:#6b7f74;">Guarda este correo: es tu \u00FAnica copia de la asignaci\u00F3n. Si algo no cuadra, contacta con quien organiza el juego.</p>
+                                                        <p style="margin:0 0 12px 0;font-size:13px;line-height:1.65;color:#6b7f74;">{{FOOTER_NOTE}}</p>
                                                         <p style="margin:0;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#9aa89f;">Secret Santa Organizer</p>
                                                     </td>
                                                 </tr>
@@ -573,13 +589,27 @@ public class EmailService {
                                         </td>
                                     </tr>
                                 </table>
-                                <p style="margin:18px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#7f9187;text-align:center;">Hecho con cari\u00F1o para que nadie se quede sin regalo.</p>
+                                <p style="margin:18px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#7f9187;text-align:center;">{{CARD_FOOTER}}</p>
                             </td>
                         </tr>
                     </table>
                 </body>
                 </html>
-                """.replace("{{GREETING}}", greeting)
+                """.replace("{{LANG}}", copy.language())
+                .replace("{{TITLE}}", copy.assignmentHtmlTitle())
+                .replace("{{PREHEADER}}", copy.assignmentPreheader())
+                .replace("{{HEADING}}", copy.assignmentHeading())
+                .replace("{{SUBTITLE}}", copy.assignmentSubtitle())
+                .replace("{{INTRO}}", copy.assignmentIntro())
+                .replace("{{ASSIGNED_LABEL}}", copy.assignmentAssignedLabel())
+                .replace("{{SECRET_NOTE}}", copy.assignmentSecretNote())
+                .replace("{{TIPS_TITLE}}", copy.assignmentTipsTitle())
+                .replace("{{TIP1}}", copy.assignmentTip1())
+                .replace("{{TIP2}}", copy.assignmentTip2())
+                .replace("{{TIP3}}", copy.assignmentTip3())
+                .replace("{{FOOTER_NOTE}}", copy.assignmentFooterNote())
+                .replace("{{CARD_FOOTER}}", copy.assignmentCardFooter())
+                .replace("{{GREETING}}", greeting)
                 .replace("{{RECEIVER}}", safeReceiverName)
                 .replace("{{DETAILS}}", details)
                 .replace("{{YEAR}}", seasonYear);
@@ -587,28 +617,27 @@ public class EmailService {
         StringBuilder text = new StringBuilder();
         text.append(plainGreeting).append("\n\n");
         if (plainGameName.isEmpty()) {
-            text.append("El sorteo ya est\u00E1 hecho. Esta es tu asignaci\u00F3n:\n\n");
+            text.append(copy.assignmentTextNoGame());
         } else {
-            text.append("\u00A1El sorteo de \"").append(plainGameName)
-                    .append("\" ya est\u00E1 hecho! Esta es tu asignaci\u00F3n:\n\n");
+            text.append(copy.assignmentTextWithGame().formatted(plainGameName));
         }
-        text.append("\u2726 TU PERSONA ASIGNADA\n").append(plainReceiverName).append("\n\n");
-        text.append("LISTA DE DESEOS\n").append(wishList).append("\n\n");
+        text.append(copy.assignmentTextAssignedLabel()).append("\n")
+                .append(plainReceiverName).append("\n\n");
+        text.append(copy.assignmentTextWishListLabel()).append("\n")
+                .append(wishList).append("\n\n");
         if (price != null) {
-            text.append("PRESUPUESTO M\u00C1XIMO\n").append(price).append("\n\n");
+            text.append(copy.assignmentTextPriceLabel()).append("\n")
+                    .append(price).append("\n\n");
         }
         if (exchangeDate != null) {
-            text.append("FECHA DEL INTERCAMBIO\n").append(exchangeDate).append("\n\n");
+            text.append(copy.assignmentTextDateLabel()).append("\n")
+                    .append(exchangeDate).append("\n\n");
         }
-        text.append("""
-                TRES CONSEJOS
-                \u2726 S\u00E9 creativo con el regalo.
-                \u2726 Lo importante es el detalle.
-                \u2726 Mant\u00E9n el secreto: es parte de la gracia.
-
-                Guarda este correo: es tu \u00FAnica copia de la asignaci\u00F3n.
-                Secret Santa Organizer
-                """);
+        text.append(copy.assignmentTextTipsTitle()).append("\n")
+                .append("\u2726 ").append(copy.assignmentTip1()).append("\n")
+                .append("\u2726 ").append(copy.assignmentTip2()).append("\n")
+                .append("\u2726 ").append(copy.assignmentTip3()).append("\n\n")
+                .append(copy.assignmentTextFooter());
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("sender", Map.of(
@@ -619,8 +648,8 @@ public class EmailService {
                 "email", giver.getEmail() == null ? "" : giver.getEmail(),
                 "name", singleLine(giver.getName()))));
         payload.put("subject", seasonYear.isEmpty()
-                ? "\uD83C\uDF81 \u00A1Tu amigo invisible ha sido asignado!"
-                : "\uD83C\uDF81 Tu amigo invisible" + seasonYear + " ya est\u00E1 listo");
+                ? copy.assignmentSubjectNoYear()
+                : copy.assignmentSubjectWithYear().formatted(game.getExchangeDate().getYear()));
         payload.put("htmlContent", htmlContent);
         payload.put("textContent", text.toString());
 
