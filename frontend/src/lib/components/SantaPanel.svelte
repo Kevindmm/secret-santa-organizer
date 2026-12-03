@@ -132,6 +132,22 @@
     fetchParticipants(normalizedAdminCode);
   }
 
+  // Opening the panel must refresh the list even when the code did not change,
+  // for example right after joining a game in the same session.
+  function openAdminPanel() {
+    showAdminPanel = true;
+    const code = adminGameCode.trim().toUpperCase();
+    if (code.length < 3) return;
+
+    lastLoadedCode = code;
+    participants = [];
+    passwordRequired = false;
+    recoveryAvailable = false;
+    drawPasswordOpen = false;
+    recoveryOpen = false;
+    fetchParticipants(code);
+  }
+
   // Only confirmed participants enter the draw.
   $: confirmedParticipants = participants.filter((participant) => participant.confirmed !== false);
 
@@ -538,7 +554,7 @@
 <button
   class="admin-trigger"
   type="button"
-  on:click={() => (showAdminPanel = true)}
+  on:click={openAdminPanel}
   title={$translator('santa.triggerTitle')}
   aria-haspopup="dialog"
   aria-label={$translator('santa.triggerAria')}
