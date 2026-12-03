@@ -588,9 +588,12 @@ public class EmailService {
                 "email", fromAddress == null ? "" : fromAddress,
                 "name", singleLine(senderName).isEmpty()
                         ? "Secret Santa Organizer" : singleLine(senderName)));
-        payload.put("to", List.of(Map.of(
-                "email", recipientEmail == null ? "" : recipientEmail,
-                "name", "")));
+        // The owner has no display name. Omit the optional field instead of
+        // sending an empty string: Brevo rejects some payloads with `name: ""`,
+        // while the draw and confirmation emails always send a real name.
+        Map<String, Object> recipient = new LinkedHashMap<>();
+        recipient.put("email", recipientEmail == null ? "" : recipientEmail);
+        payload.put("to", List.of(recipient));
         payload.put("subject", plainGameName.isEmpty()
                 ? copy.resetSubjectNoGame()
                 : copy.resetSubjectWithGame().formatted(plainGameName));

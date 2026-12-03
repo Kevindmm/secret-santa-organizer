@@ -263,6 +263,8 @@ class EmailServiceTest {
         String html = payload.path("htmlContent").asText();
 
         assertEquals("owner@test.com", payload.path("to").get(0).path("email").asText());
+        assertFalse(payload.path("to").get(0).has("name"),
+                "An owner without a display name must not send an empty name");
         assertTrue(html.contains("&lt;b&gt;Navidad&lt;/b&gt;"));
         assertTrue(html.contains("href=\"https://app.test/recuperar?token=abc_DEF-123\""));
         assertTrue(html.contains("<html lang=\"es\">"));
