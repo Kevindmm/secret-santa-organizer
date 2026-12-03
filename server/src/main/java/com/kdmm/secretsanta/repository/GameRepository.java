@@ -31,4 +31,10 @@ public interface GameRepository extends JpaRepository<Game, String> {
             """)
     Optional<GameJoinStats> findJoinStats(@Param("gameId") String gameId,
                                           @Param("email") String email);
+
+    /**
+     * The token is hashed before storage, so a database leak never exposes a
+     * working reset link.
+     */
+    Optional<Game> findByPasswordResetTokenHash(String passwordResetTokenHash);
 }

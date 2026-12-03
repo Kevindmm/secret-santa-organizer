@@ -17,7 +17,7 @@
     X
   } from 'lucide-svelte';
   import { apiFetch } from '$lib/api';
-  import { t, translator } from '$lib/i18n/index.svelte.js';
+  import { translator } from '$lib/i18n/index.svelte.js';
 
   const dispatch = createEventDispatcher();
 
@@ -53,10 +53,18 @@
   /** @type {string | null} */
   let deletePasswordError = null;
   let validatingDelete = false;
-  let drawConfirmationOpen = false;
-  let drawConfirmation = '';
+  let drawPasswordOpen = false;
+  let drawPassword = '';
   /** @type {string | null} */
-  let drawConfirmationError = null;
+  let drawPasswordError = null;
+  let passwordRequired = false;
+  let recoveryAvailable = false;
+  let recoveryOpen = false;
+  let recoveryEmail = '';
+  let recoverySent = false;
+  /** @type {string | null} */
+  let recoveryError = null;
+  let requestingRecovery = false;
   /** @type {number | null} */
   let deletingParticipantId = null;
   let deletingGame = false;
@@ -90,6 +98,8 @@
       const data = await response.json();
       if (requestId !== participantsRequestId) return;
       participants = data.participants || data || [];
+      passwordRequired = data.passwordRequired === true;
+      recoveryAvailable = data.recoveryAvailable === true;
     } catch (error) {
       if (requestId === participantsRequestId) {
         participants = [];
@@ -105,7 +115,16 @@
   // Watch for game code changes and prefill the password saved at creation.
   $: normalizedAdminCode = adminGameCode.trim().toUpperCase();
 
-  $: if (normalizedAdminCode.length >= 3) {
+  let lastLoadedCode = '';
+  $: if (normalizedAdminCode.length >= 3 && normalizedAdminCode !== lastLoadedCode) {
+    lastLoadedCode = normalizedAdminCode;
+    // Do not keep the previous game's participants or password flags while the
+    // new request is in flight.
+    participants = [];
+    passwordRequired = false;
+    recoveryAvailable = false;
+    drawPasswordOpen = false;
+    recoveryOpen = false;
     fetchParticipants(normalizedAdminCode);
   }
 
@@ -130,36 +149,85 @@
     deleteRequest = null;
     deletePassword = '';
     deletePasswordError = null;
-    drawConfirmationOpen = true;
-    drawConfirmation = '';
-    drawConfirmationError = null;
     adminError = null;
-  }
 
-  function cancelDrawConfirmation() {
-    if (adminLoading) return;
-    drawConfirmationOpen = false;
-    drawConfirmation = '';
-    drawConfirmationError = null;
-  }
-
-  function confirmDraw() {
-    const answer = drawConfirmation.trim().toLowerCase();
-    // The UI asks for one word in the current language: CONFIRMO or CONFIRM.
-    const expected = t('santa.drawConfirmWord').trim().toLowerCase();
-    if (answer !== expected) {
-      drawConfirmationError = 'santa.errConfirmation';
+    // Legacy games have no organizer password, so the draw runs directly.
+    if (!passwordRequired) {
+      assignSecretSantas('');
       return;
     }
 
-    drawConfirmationOpen = false;
-    drawConfirmation = '';
-    drawConfirmationError = null;
-    assignSecretSantas();
+    drawPasswordOpen = true;
+    drawPassword = '';
+    drawPasswordError = null;
+    recoveryOpen = false;
+    recoveryEmail = '';
+    recoverySent = false;
+    recoveryError = null;
   }
 
-  // Run the draw. The API no longer asks for the organizer password.
-  async function assignSecretSantas() {
+  function cancelDrawPassword() {
+    if (adminLoading) return;
+    drawPasswordOpen = false;
+    drawPassword = '';
+    drawPasswordError = null;
+    recoveryOpen = false;
+    recoveryEmail = '';
+    recoverySent = false;
+    recoveryError = null;
+  }
+
+  function openRecovery() {
+    recoveryOpen = true;
+    recoveryEmail = '';
+    recoverySent = false;
+    recoveryError = null;
+  }
+
+  function backToDrawPassword() {
+    if (requestingRecovery) return;
+    recoveryOpen = false;
+    recoveryError = null;
+    recoverySent = false;
+  }
+
+  async function requestPasswordReset() {
+    if (!normalizedAdminCode || requestingRecovery) return;
+
+    requestingRecovery = true;
+    recoveryError = null;
+
+    try {
+      const response = await apiFetch(
+        `/api/games/${normalizedAdminCode}/password-reset`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: recoveryEmail.trim() })
+        }
+      );
+
+      if (response.status === 429) {
+        recoveryError = 'santa.recoveryRateLimit';
+        return;
+      }
+      if (!response.ok) {
+        recoveryError = 'santa.recoveryError';
+        return;
+      }
+
+      // The API always answers 202, whether or not the address is the owner.
+      recoverySent = true;
+    } catch {
+      recoveryError = 'santa.recoveryError';
+    } finally {
+      requestingRecovery = false;
+    }
+  }
+
+  // Run the draw with the organizer password. Legacy games pass an empty value.
+  /** @param {string} password */
+  async function assignSecretSantas(password) {
     if (!adminGameCode.trim()) {
       adminError = { key: 'santa.errMissingCode' };
       return;
@@ -167,19 +235,32 @@
 
     adminLoading = true;
     adminError = null;
+    drawPasswordError = null;
     emailStatus = 'unknown';
     emailsDispatched = 0;
     emailRecipients = 0;
 
     const gameCode = adminGameCode.toUpperCase();
+    /** @type {Record<string, string>} */
+    const headers = {};
+    if (password) {
+      headers['X-Game-Password'] = password;
+    }
 
     try {
       const response = await apiFetch(`/api/games/${gameCode}/assign`, {
-        method: 'POST'
+        method: 'POST',
+        headers
       });
 
       if (!response.ok) {
-        if (response.status === 404) {
+        if (response.status === 403) {
+          // A game created before passwords were mandatory has no gate. If the
+          // server still rejects the draw, open the gate and ask for one.
+          passwordRequired = true;
+          drawPasswordOpen = true;
+          drawPasswordError = 'santa.errWrongPassword';
+        } else if (response.status === 404) {
           adminError = { key: 'santa.errGameNotFound' };
         } else if (response.status === 400) {
           adminError = { key: 'santa.errMinParticipants' };
@@ -205,6 +286,9 @@
               : 'none';
       }
 
+      drawPasswordOpen = false;
+      drawPassword = '';
+      recoveryOpen = false;
       adminSuccess = true;
 
       closeTimer = setTimeout(() => {
@@ -234,9 +318,14 @@
     deletePassword = '';
     deletePasswordError = null;
     validatingDelete = false;
-    drawConfirmationOpen = false;
-    drawConfirmation = '';
-    drawConfirmationError = null;
+    drawPasswordOpen = false;
+    drawPassword = '';
+    drawPasswordError = null;
+    recoveryOpen = false;
+    recoveryEmail = '';
+    recoverySent = false;
+    recoveryError = null;
+    requestingRecovery = false;
     deletingParticipantId = null;
     deletingGame = false;
     loadingParticipants = false;
@@ -255,9 +344,13 @@
     if (!participant?.id || !normalizedAdminCode || participant.assigned) return;
 
     adminError = null;
-    drawConfirmationOpen = false;
-    drawConfirmation = '';
-    drawConfirmationError = null;
+    drawPasswordOpen = false;
+    drawPassword = '';
+    drawPasswordError = null;
+    recoveryOpen = false;
+    recoveryEmail = '';
+    recoverySent = false;
+    recoveryError = null;
     deleteRequest = { kind: 'participant', participant };
     deletePassword = '';
     deletePasswordError = null;
@@ -267,9 +360,13 @@
     if (!normalizedAdminCode || deletingGame) return;
 
     adminError = null;
-    drawConfirmationOpen = false;
-    drawConfirmation = '';
-    drawConfirmationError = null;
+    drawPasswordOpen = false;
+    drawPassword = '';
+    drawPasswordError = null;
+    recoveryOpen = false;
+    recoveryEmail = '';
+    recoverySent = false;
+    recoveryError = null;
     deleteRequest = { kind: 'game' };
     deletePassword = '';
     deletePasswordError = null;
@@ -368,8 +465,8 @@
       cancelDelete();
       return;
     }
-    if (drawConfirmationOpen) {
-      cancelDrawConfirmation();
+    if (drawPasswordOpen) {
+      cancelDrawPassword();
       return;
     }
     closePanel();
@@ -665,6 +762,9 @@
               <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirement1')}</li>
               <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirement2')}</li>
               <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirement3')}</li>
+              {#if passwordRequired}
+                <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirementPassword')}</li>
+              {/if}
             </ul>
             <p class="note">
               {$translator('santa.requirementsNote')}
@@ -672,76 +772,23 @@
           </div>
 
           <div class="action-buttons">
-            {#if drawConfirmationOpen}
-              <div class="draw-confirm" role="group" aria-label={$translator('santa.drawConfirmTitle')}>
-                <p class="draw-confirm-title">{$translator('santa.drawConfirmTitle')}</p>
-                <p class="draw-confirm-copy">
-                  {$translator('santa.drawConfirmBefore')}<strong>{$translator('santa.drawConfirmWord')}</strong>{$translator('santa.drawConfirmAfter')}
-                </p>
-                <div class="input-wrap">
-                  <KeyRound class="input-icon" size={18} aria-hidden="true" />
-                  <input
-                    class="input"
-                    type="text"
-                    bind:value={drawConfirmation}
-                    on:input={() => (drawConfirmationError = null)}
-                    placeholder={$translator('santa.drawConfirmPlaceholder')}
-                    maxlength="20"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    spellcheck="false"
-                    disabled={adminLoading}
-                    aria-label={$translator('santa.drawConfirmAria')}
-                    use:focusOnMount
-                  />
-                </div>
-                {#if drawConfirmationError}
-                  <p class="inline-error" role="alert">{$translator(drawConfirmationError)}</p>
-                {/if}
-                <div class="confirm-actions">
-                  <button
-                    type="button"
-                    class="btn btn-secondary"
-                    on:click={cancelDrawConfirmation}
-                    disabled={adminLoading}
-                  >
-                    {$translator('santa.cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-primary"
-                    on:click={confirmDraw}
-                    disabled={adminLoading}
-                  >
-                    {#if adminLoading}
-                      <span class="spinner" aria-hidden="true"></span>
-                      <span>{$translator('santa.drawing')}</span>
-                    {:else}
-                      <Shuffle size={17} aria-hidden="true" />
-                      <span>{$translator('santa.draw')}</span>
-                    {/if}
-                  </button>
-                </div>
-              </div>
-            {:else}
-              <button
-                type="button"
-                class="btn btn-primary btn-block"
-                on:click={requestDrawConfirmation}
-                disabled={adminLoading ||
-                  deletingGame ||
-                  !adminGameCode.trim() ||
-                  confirmedParticipants.length < 3}
-              >
-                {#if adminLoading}
-                  <span class="spinner" aria-hidden="true"></span>
-                  <span>{$translator('santa.drawing')}</span>
-                {:else}
-                  <Shuffle size={18} aria-hidden="true" />
-                  <span>{$translator('santa.drawButton')}</span>
-                {/if}
-              </button>
-            {/if}
+            <button
+              type="button"
+              class="btn btn-primary btn-block"
+              on:click={requestDrawConfirmation}
+              disabled={adminLoading ||
+                deletingGame ||
+                !adminGameCode.trim() ||
+                confirmedParticipants.length < 3}
+            >
+              {#if adminLoading}
+                <span class="spinner" aria-hidden="true"></span>
+                <span>{$translator('santa.drawing')}</span>
+              {:else}
+                <Shuffle size={18} aria-hidden="true" />
+                <span>{$translator('santa.drawButton')}</span>
+              {/if}
+            </button>
 
             <button
               type="button"
@@ -844,6 +891,143 @@
             </button>
           </div>
         </form>
+      </div>
+    {/if}
+
+    {#if drawPasswordOpen}
+      <div class="password-gate" role="presentation" on:click|self={cancelDrawPassword}>
+        <div
+          class="password-gate-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="draw-gate-title"
+        >
+          <span class="gate-mark" aria-hidden="true">
+            <KeyRound size={22} strokeWidth={2} />
+          </span>
+
+          {#if recoveryOpen}
+            <h3 id="draw-gate-title">{$translator('santa.recoveryTitle')}</h3>
+            {#if recoverySent}
+              <p class="gate-copy">{$translator('santa.recoverySent')}</p>
+              <div class="confirm-actions">
+                <button type="button" class="btn btn-secondary" on:click={backToDrawPassword}>
+                  {$translator('santa.backToDraw')}
+                </button>
+              </div>
+            {:else}
+              <p class="gate-copy">{$translator('santa.recoveryCopy')}</p>
+              <form on:submit|preventDefault={requestPasswordReset}>
+                <div class="field">
+                  <label class="field-label" for="recoveryEmail">
+                    {$translator('santa.recoveryEmailLabel')}
+                  </label>
+                  <div class="input-wrap">
+                    <Mail class="input-icon" size={18} aria-hidden="true" />
+                    <input
+                      id="recoveryEmail"
+                      class="input"
+                      type="email"
+                      bind:value={recoveryEmail}
+                      on:input={() => (recoveryError = null)}
+                      placeholder={$translator('santa.recoveryEmailPlaceholder')}
+                      required
+                      maxlength="255"
+                      autocomplete="email"
+                      disabled={requestingRecovery}
+                      use:focusOnMount
+                    />
+                  </div>
+                  {#if recoveryError}
+                    <p class="inline-error" role="alert">{$translator(recoveryError)}</p>
+                  {/if}
+                </div>
+
+                <div class="confirm-actions">
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    on:click={backToDrawPassword}
+                    disabled={requestingRecovery}
+                  >
+                    {$translator('santa.backToDraw')}
+                  </button>
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    disabled={requestingRecovery || !recoveryEmail.trim()}
+                  >
+                    {#if requestingRecovery}
+                      <span class="spinner" aria-hidden="true"></span>
+                      <span>{$translator('santa.recoverySending')}</span>
+                    {:else}
+                      <Mail size={16} aria-hidden="true" />
+                      <span>{$translator('santa.recoverySubmit')}</span>
+                    {/if}
+                  </button>
+                </div>
+              </form>
+            {/if}
+          {:else}
+            <h3 id="draw-gate-title">{$translator('santa.drawPasswordTitle')}</h3>
+            <p class="gate-copy">{$translator('santa.drawPasswordCopy')}</p>
+            <form on:submit|preventDefault={() => assignSecretSantas(drawPassword)}>
+              <div class="field">
+                <label class="field-label" for="drawPassword">
+                  {$translator('santa.deletePasswordLabel')}
+                </label>
+                <div class="input-wrap">
+                  <KeyRound class="input-icon" size={18} aria-hidden="true" />
+                  <input
+                    id="drawPassword"
+                    class="input"
+                    type="password"
+                    bind:value={drawPassword}
+                    on:input={() => (drawPasswordError = null)}
+                    maxlength="72"
+                    autocomplete="current-password"
+                    disabled={adminLoading}
+                    aria-label={$translator('santa.drawPasswordAria')}
+                    use:focusOnMount
+                  />
+                </div>
+                {#if drawPasswordError}
+                  <p class="inline-error" role="alert">{$translator(drawPasswordError)}</p>
+                {/if}
+              </div>
+
+              {#if recoveryAvailable}
+                <button type="button" class="gate-link" on:click={openRecovery}>
+                  {$translator('santa.forgotPassword')}
+                </button>
+              {/if}
+
+              <div class="confirm-actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  on:click={cancelDrawPassword}
+                  disabled={adminLoading}
+                >
+                  {$translator('santa.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  disabled={adminLoading || !drawPassword}
+                >
+                  {#if adminLoading}
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>{$translator('santa.drawing')}</span>
+                  {:else}
+                    <Shuffle size={17} aria-hidden="true" />
+                    <span>{$translator('santa.draw')}</span>
+                  {/if}
+                </button>
+              </div>
+            </form>
+          {/if}
+        </div>
       </div>
     {/if}
   </div>
@@ -1253,34 +1437,6 @@
     gap: 0.6rem;
   }
 
-  .draw-confirm {
-    display: grid;
-    gap: 0.55rem;
-    padding: 0.85rem;
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(233, 203, 123, 0.22);
-    border-radius: 16px;
-  }
-
-  .draw-confirm-title {
-    margin: 0;
-    color: var(--text);
-    font-size: 0.9rem;
-    font-weight: 700;
-  }
-
-  .draw-confirm-copy {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.78rem;
-    line-height: 1.45;
-  }
-
-  .draw-confirm-copy strong {
-    color: var(--gold);
-    font-weight: 700;
-  }
-
   .inline-error {
     margin: 0.35rem 0 0;
     color: #ffc9c5;
@@ -1351,6 +1507,20 @@
     color: var(--muted);
     font-size: 0.8rem;
     line-height: 1.5;
+  }
+
+  .gate-link {
+    display: inline-block;
+    margin: 0 0 0.9rem;
+    padding: 0;
+    color: var(--gold);
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 0.78rem;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
   }
 
   .delete-confirm-btn {

@@ -6,6 +6,7 @@ import com.kdmm.secretsanta.exception.GameNotFoundException;
 import com.kdmm.secretsanta.exception.InsufficientParticipantsException;
 import com.kdmm.secretsanta.exception.InvalidConfirmationTokenException;
 import com.kdmm.secretsanta.exception.InvalidGamePasswordException;
+import com.kdmm.secretsanta.exception.InvalidPasswordResetTokenException;
 import com.kdmm.secretsanta.exception.LocalizedException;
 import com.kdmm.secretsanta.exception.ParticipantLimitException;
 import com.kdmm.secretsanta.exception.ParticipantNotFoundException;
@@ -80,6 +81,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleInvalidConfirmationToken(
             InvalidConfirmationTokenException ex) {
         log.info("Request rejected, invalid confirmation token");
+        return respond(HttpStatus.BAD_REQUEST, localizedError(ex));
+    }
+
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidPasswordResetToken(
+            InvalidPasswordResetTokenException ex) {
+        log.info("Request rejected, invalid password reset token");
         return respond(HttpStatus.BAD_REQUEST, localizedError(ex));
     }
 

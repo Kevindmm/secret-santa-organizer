@@ -7,6 +7,7 @@ import com.kdmm.secretsanta.dto.GameRequest;
 import com.kdmm.secretsanta.dto.GameStatsDTO;
 import com.kdmm.secretsanta.dto.JoinResult;
 import com.kdmm.secretsanta.dto.ParticipantDTO;
+import com.kdmm.secretsanta.dto.ParticipantListResponse;
 import com.kdmm.secretsanta.dto.ParticipantRequest;
 import com.kdmm.secretsanta.exception.AlreadyAssignedException;
 import com.kdmm.secretsanta.exception.DuplicateEmailException;
@@ -14,6 +15,7 @@ import com.kdmm.secretsanta.exception.GameNotFoundException;
 import com.kdmm.secretsanta.exception.InsufficientParticipantsException;
 import com.kdmm.secretsanta.exception.InvalidConfirmationTokenException;
 import com.kdmm.secretsanta.exception.InvalidGamePasswordException;
+import com.kdmm.secretsanta.exception.InvalidPasswordResetTokenException;
 import com.kdmm.secretsanta.exception.ParticipantLimitException;
 import com.kdmm.secretsanta.exception.ParticipantNotFoundException;
 import com.kdmm.secretsanta.model.Game;
@@ -30,6 +32,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -51,6 +56,9 @@ public class GameService {
     /** Do not resend a confirmation to the same address more often than this. */
     private static final int CONFIRMATION_RESEND_COOLDOWN_MINUTES = 2;
     private static final int CONFIRMATION_WAIT_SECONDS = 10;
+    /** A password reset link is deliberately short-lived. */
+    private static final int PASSWORD_RESET_VALID_MINUTES = 60;
+    private static final int PASSWORD_RESET_COOLDOWN_MINUTES = 2;
 
     private final GameRepository gameRepo;
     private final ParticipantRepository participantRepo;
@@ -85,6 +93,7 @@ public class GameService {
         game.setExchangeDate(request.exchangeDate());
         game.setAssignmentsDone(false);
         game.setAdminPasswordHash(passwordEncoder.encode(request.adminPassword()));
+        game.setOwnerEmail(normalizeEmail(request.ownerEmail()));
 
         gameRepo.save(game);
         log.info("Game created: game={}, maxPrice={}, exchangeDate={}",
@@ -203,13 +212,15 @@ public class GameService {
     }
 
     @Transactional
-    public AssignmentResult assignSecretSantas(String gameId) {
+    public AssignmentResult assignSecretSantas(String gameId, String adminPassword) {
         String gameCode = normalizeGameCode(gameId);
         long startedAt = System.nanoTime();
         log.info("Assigning Secret Santas for game: {}", gameCode);
 
         Game game = gameRepo.findById(gameCode)
                 .orElseThrow(() -> new GameNotFoundException(gameCode));
+
+        requireAdmin(game, adminPassword);
 
         if (game.isAssignmentsDone()) {
             log.warn("Draw rejected: game {} was already drawn", gameCode);
@@ -400,18 +411,13 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
-    public List<ParticipantDTO> getParticipants(String gameCode) {
+    public ParticipantListResponse getParticipants(String gameCode) {
         String normalizedCode = normalizeGameCode(gameCode);
 
-        List<Participant> participants = participantRepo.findByGameId(normalizedCode);
+        Game game = gameRepo.findById(normalizedCode)
+                .orElseThrow(() -> new GameNotFoundException(gameCode));
 
-        // A non-empty list already proves the game exists. The extra lookup is
-        // only needed to tell an empty game from a missing one.
-        if (participants.isEmpty() && !gameRepo.existsById(normalizedCode)) {
-            throw new GameNotFoundException(gameCode);
-        }
-
-        return participants.stream()
+        List<ParticipantDTO> participants = participantRepo.findByGameId(normalizedCode).stream()
                 .map(p -> new ParticipantDTO(
                         p.getId(),
                         p.getName(),
@@ -420,6 +426,70 @@ public class GameService {
                         p.isConfirmed()
                 ))
                 .toList();
+
+        boolean passwordRequired = game.getAdminPasswordHash() != null;
+        boolean recoveryAvailable = passwordRequired && game.getOwnerEmail() != null;
+        return new ParticipantListResponse(participants, passwordRequired, recoveryAvailable);
+    }
+
+    /**
+     * Starts the owner-only password recovery. The response is intentionally
+     * identical for every input, so the endpoint cannot be used to discover
+     * games or owner addresses.
+     */
+    @Transactional
+    public void requestPasswordReset(String gameId, String email) {
+        String gameCode = normalizeGameCode(gameId);
+        Game game = gameRepo.findById(gameCode).orElse(null);
+        if (game == null || !canRecoverPassword(game, email)) {
+            log.info("Password reset requested for game={} without a matching owner", gameCode);
+            return;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (game.getPasswordResetSentAt() != null
+                && game.getPasswordResetSentAt().isAfter(
+                        now.minusMinutes(PASSWORD_RESET_COOLDOWN_MINUTES))) {
+            log.info("Password reset email not resent yet: game={}", gameCode);
+            return;
+        }
+
+        String token = generateConfirmationToken();
+        game.setPasswordResetTokenHash(hashToken(token));
+        game.setPasswordResetExpiresAt(now.plusMinutes(PASSWORD_RESET_VALID_MINUTES));
+        game.setPasswordResetSentAt(now);
+        gameRepo.save(game);
+
+        // Do not wait on Brevo: the response is the same whether the address
+        // matches or not, and the request should stay fast.
+        emailService.sendPasswordReset(
+                game.getName(), game.getOwnerEmail(), resetUrl(token), currentLanguage());
+        log.info("Password reset email queued: game={}, recipient={}",
+                gameCode, EmailMasker.mask(game.getOwnerEmail()));
+    }
+
+    @Transactional
+    public void confirmPasswordReset(String token, String newPassword) {
+        String normalized = token == null ? null : token.trim();
+        if (normalized == null || normalized.isEmpty()) {
+            throw new InvalidPasswordResetTokenException();
+        }
+
+        Game game = gameRepo.findByPasswordResetTokenHash(hashToken(normalized))
+                .orElseThrow(InvalidPasswordResetTokenException::new);
+
+        if (game.getPasswordResetExpiresAt() == null
+                || game.getPasswordResetExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new InvalidPasswordResetTokenException();
+        }
+
+        game.setAdminPasswordHash(passwordEncoder.encode(newPassword));
+        game.setPasswordResetTokenHash(null);
+        game.setPasswordResetExpiresAt(null);
+        game.setPasswordResetSentAt(null);
+        gameRepo.save(game);
+
+        log.info("Organizer password reset: game={}", game.getId());
     }
 
     /**
@@ -502,6 +572,32 @@ public class GameService {
 
     private String confirmationUrl(String token) {
         return frontendUrl + "/confirmar?token=" + token;
+    }
+
+    private String resetUrl(String token) {
+        return frontendUrl + "/recuperar?token=" + token;
+    }
+
+    /**
+     * Only the owner address stored at creation can start a reset. Legacy
+     * games have no owner email, so they deliberately cannot recover.
+     */
+    private static boolean canRecoverPassword(Game game, String email) {
+        String normalized = normalizeEmail(email);
+        return game.getAdminPasswordHash() != null
+                && game.getOwnerEmail() != null
+                && normalized != null
+                && normalized.equals(normalizeEmail(game.getOwnerEmail()));
+    }
+
+    private static String hashToken(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
     }
 
     private String generateConfirmationToken() {

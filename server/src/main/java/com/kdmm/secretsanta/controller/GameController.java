@@ -4,15 +4,15 @@ import com.kdmm.secretsanta.dto.AssignmentResult;
 import com.kdmm.secretsanta.dto.GameRequest;
 import com.kdmm.secretsanta.dto.GameStatsDTO;
 import com.kdmm.secretsanta.dto.JoinResult;
-import com.kdmm.secretsanta.dto.ParticipantDTO;
+import com.kdmm.secretsanta.dto.ParticipantListResponse;
 import com.kdmm.secretsanta.dto.ParticipantRequest;
+import com.kdmm.secretsanta.dto.PasswordResetRequest;
 import com.kdmm.secretsanta.service.GameService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -48,14 +48,28 @@ public class GameController {
     }
 
     @PostMapping("/{gameId}/assign")
-    public ResponseEntity<AssignmentResult> assignSecretSantas(@PathVariable String gameId) {
-        return ResponseEntity.ok(gameService.assignSecretSantas(gameId));
+    public ResponseEntity<AssignmentResult> assignSecretSantas(
+            @PathVariable String gameId,
+            @RequestHeader(value = GAME_PASSWORD_HEADER, required = false) String adminPassword) {
+        return ResponseEntity.ok(gameService.assignSecretSantas(gameId, adminPassword));
     }
 
     @GetMapping("/{gameCode}/participants")
-    public ResponseEntity<List<ParticipantDTO>> getParticipants(@PathVariable String gameCode) {
-        List<ParticipantDTO> participants = gameService.getParticipants(gameCode);
-        return ResponseEntity.ok(participants);
+    public ResponseEntity<ParticipantListResponse> getParticipants(@PathVariable String gameCode) {
+        return ResponseEntity.ok(gameService.getParticipants(gameCode));
+    }
+
+    /**
+     * Always answers 202 without a body: the same response is returned for a
+     * missing game, a wrong address and a successful request, so this endpoint
+     * cannot be used to enumerate games or owners.
+     */
+    @PostMapping("/{gameId}/password-reset")
+    public ResponseEntity<Void> requestPasswordReset(
+            @PathVariable String gameId,
+            @Valid @RequestBody PasswordResetRequest request) {
+        gameService.requestPasswordReset(gameId, request.email());
+        return ResponseEntity.accepted().build();
     }
 
     @DeleteMapping("/{gameId}/participants/{participantId}")

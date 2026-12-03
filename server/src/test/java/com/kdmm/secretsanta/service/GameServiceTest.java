@@ -7,6 +7,7 @@ import com.kdmm.secretsanta.dto.GameRequest;
 import com.kdmm.secretsanta.dto.GameStatsDTO;
 import com.kdmm.secretsanta.dto.JoinResult;
 import com.kdmm.secretsanta.dto.ParticipantDTO;
+import com.kdmm.secretsanta.dto.ParticipantListResponse;
 import com.kdmm.secretsanta.dto.ParticipantRequest;
 import com.kdmm.secretsanta.exception.AlreadyAssignedException;
 import com.kdmm.secretsanta.exception.DuplicateEmailException;
@@ -14,6 +15,7 @@ import com.kdmm.secretsanta.exception.GameNotFoundException;
 import com.kdmm.secretsanta.exception.InsufficientParticipantsException;
 import com.kdmm.secretsanta.exception.InvalidConfirmationTokenException;
 import com.kdmm.secretsanta.exception.InvalidGamePasswordException;
+import com.kdmm.secretsanta.exception.InvalidPasswordResetTokenException;
 import com.kdmm.secretsanta.exception.ParticipantLimitException;
 import com.kdmm.secretsanta.exception.ParticipantNotFoundException;
 import com.kdmm.secretsanta.model.Game;
@@ -104,7 +106,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        gameService.assignSecretSantas(GAME_ID);
+        gameService.assignSecretSantas(GAME_ID, null);
 
         Set<String> receivers = new HashSet<>();
         for (Participant giver : participants) {
@@ -140,7 +142,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        gameService.assignSecretSantas(GAME_ID);
+        gameService.assignSecretSantas(GAME_ID, null);
 
         Set<String> receivers = participants.stream()
                 .map(Participant::getAssignedToEmail)
@@ -167,7 +169,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, null);
 
         assertEquals(3, result.emailsDispatched());
         assertEquals(3, result.participants());
@@ -188,7 +190,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(false));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, null);
 
         assertEquals(0, result.emailsDispatched());
         assertEquals(3, result.participants());
@@ -202,7 +204,7 @@ class GameServiceTest {
         when(gameRepo.findById(GAME_ID)).thenReturn(Optional.of(game));
 
         assertThrows(AlreadyAssignedException.class,
-                () -> gameService.assignSecretSantas(GAME_ID));
+                () -> gameService.assignSecretSantas(GAME_ID, null));
 
         verify(participantRepo, never()).findByGameId(any());
         verifyNoInteractions(emailService);
@@ -219,7 +221,7 @@ class GameServiceTest {
         ));
 
         assertThrows(InsufficientParticipantsException.class,
-                () -> gameService.assignSecretSantas(GAME_ID));
+                () -> gameService.assignSecretSantas(GAME_ID, null));
 
         verifyNoInteractions(emailService);
     }
@@ -241,7 +243,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, null);
 
         assertEquals(3, result.participants());
         assertEquals(3, result.emailsDispatched());
@@ -262,7 +264,7 @@ class GameServiceTest {
         ));
 
         assertThrows(InsufficientParticipantsException.class,
-                () -> gameService.assignSecretSantas(GAME_ID));
+                () -> gameService.assignSecretSantas(GAME_ID, null));
 
         verifyNoInteractions(emailService);
     }
@@ -273,12 +275,12 @@ class GameServiceTest {
         when(gameRepo.findById(GAME_ID)).thenReturn(Optional.empty());
 
         assertThrows(GameNotFoundException.class,
-                () -> gameService.assignSecretSantas(GAME_ID));
+                () -> gameService.assignSecretSantas(GAME_ID, null));
     }
 
     @Test
-    @DisplayName("Sortear no exige la contraseña del organizador")
-    void assignSecretSantas_doesNotRequirePassword() {
+    @DisplayName("Sortear exige la contraseña correcta del organizador")
+    void assignSecretSantas_requiresOrganizerPassword() {
         Game game = protectedGame(GAME_ID, false);
         List<Participant> participants = List.of(
                 participant(1L, "ana@test.com"),
@@ -291,7 +293,14 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
+        assertThrows(InvalidGamePasswordException.class,
+                () -> gameService.assignSecretSantas(GAME_ID, null));
+        assertThrows(InvalidGamePasswordException.class,
+                () -> gameService.assignSecretSantas(GAME_ID, "incorrecta"));
+        verifyNoInteractions(emailService);
+        assertFalse(game.isAssignmentsDone());
+
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, ADMIN_PASSWORD);
 
         assertEquals(3, result.participants());
         assertTrue(game.isAssignmentsDone());
@@ -310,7 +319,7 @@ class GameServiceTest {
         when(emailService.sendAssignment(any(Participant.class), any(Participant.class), eq(game)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        AssignmentResult result = gameService.assignSecretSantas(GAME_ID);
+        AssignmentResult result = gameService.assignSecretSantas(GAME_ID, null);
 
         assertEquals(3, result.participants());
     }
@@ -323,7 +332,8 @@ class GameServiceTest {
     @DisplayName("Se puede crear un juego con presupuesto 0 € y la contraseña se guarda hasheada")
     void createGame_persistsRequestDataAndHashesPassword() {
         GameRequest request = new GameRequest(
-                "Navidad en casa", BigDecimal.ZERO, EXCHANGE_DATE, ADMIN_PASSWORD);
+                "Navidad en casa", BigDecimal.ZERO, EXCHANGE_DATE, ADMIN_PASSWORD,
+                "OWNER@Example.com");
 
         String gameId = gameService.createGame(request);
 
@@ -341,6 +351,96 @@ class GameServiceTest {
         assertNotNull(saved.getAdminPasswordHash());
         assertNotEquals(ADMIN_PASSWORD, saved.getAdminPasswordHash());
         assertTrue(passwordEncoder.matches(ADMIN_PASSWORD, saved.getAdminPasswordHash()));
+        assertEquals("owner@example.com", saved.getOwnerEmail());
+    }
+
+    // ---------------------------------------------------------------
+    // Password recovery
+    // ---------------------------------------------------------------
+
+    @Test
+    @DisplayName("La recuperación solo envía el enlace al email del propietario")
+    void requestPasswordReset_emailsOnlyTheOwner() {
+        Game game = protectedGame(GAME_ID, false);
+        game.setOwnerEmail("owner@example.com");
+        when(gameRepo.findById(GAME_ID)).thenReturn(Optional.of(game));
+
+        gameService.requestPasswordReset("abc12345", "OWNER@example.com");
+
+        ArgumentCaptor<Game> captor = ArgumentCaptor.forClass(Game.class);
+        verify(gameRepo).save(captor.capture());
+        Game saved = captor.getValue();
+        assertNotNull(saved.getPasswordResetTokenHash());
+        assertEquals(64, saved.getPasswordResetTokenHash().length());
+        assertNotNull(saved.getPasswordResetExpiresAt());
+        assertTrue(saved.getPasswordResetExpiresAt().isAfter(LocalDateTime.now().plusMinutes(55)));
+        assertNotNull(saved.getPasswordResetSentAt());
+        verify(emailService).sendPasswordReset(
+                eq("Navidad en casa"),
+                eq("owner@example.com"),
+                org.mockito.ArgumentMatchers.startsWith(FRONTEND_URL + "/recuperar?token="),
+                anyString());
+    }
+
+    @Test
+    @DisplayName("La recuperación no revela si el email no es el del propietario")
+    void requestPasswordReset_ignoresOtherAddresses() {
+        Game game = protectedGame(GAME_ID, false);
+        game.setOwnerEmail("owner@example.com");
+        when(gameRepo.findById(GAME_ID)).thenReturn(Optional.of(game));
+
+        gameService.requestPasswordReset(GAME_ID, "other@example.com");
+
+        verify(gameRepo, never()).save(any(Game.class));
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
+    @DisplayName("La recuperación respeta el enfriamiento de dos minutos")
+    void requestPasswordReset_respectsCooldown() {
+        Game game = protectedGame(GAME_ID, false);
+        game.setOwnerEmail("owner@example.com");
+        game.setPasswordResetSentAt(LocalDateTime.now().minusSeconds(30));
+        when(gameRepo.findById(GAME_ID)).thenReturn(Optional.of(game));
+
+        gameService.requestPasswordReset(GAME_ID, "owner@example.com");
+
+        verify(gameRepo, never()).save(any(Game.class));
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
+    @DisplayName("Cambiar la contraseña rehashea y consume el token")
+    void confirmPasswordReset_rehashesAndClearsToken() {
+        Game game = protectedGame(GAME_ID, false);
+        game.setPasswordResetExpiresAt(LocalDateTime.now().plusMinutes(30));
+        when(gameRepo.findByPasswordResetTokenHash(anyString())).thenReturn(Optional.of(game));
+
+        gameService.confirmPasswordReset("reset-token", "nueva-clave");
+
+        verify(gameRepo).save(game);
+        assertTrue(passwordEncoder.matches("nueva-clave", game.getAdminPasswordHash()));
+        assertNull(game.getPasswordResetTokenHash());
+        assertNull(game.getPasswordResetExpiresAt());
+        assertNull(game.getPasswordResetSentAt());
+    }
+
+    @Test
+    @DisplayName("Un token vacío, desconocido o caducado no cambia la contraseña")
+    void confirmPasswordReset_rejectsInvalidTokens() {
+        assertThrows(InvalidPasswordResetTokenException.class,
+                () -> gameService.confirmPasswordReset(" ", "nueva-clave"));
+
+        when(gameRepo.findByPasswordResetTokenHash(anyString())).thenReturn(Optional.empty());
+        assertThrows(InvalidPasswordResetTokenException.class,
+                () -> gameService.confirmPasswordReset("unknown", "nueva-clave"));
+
+        Game expired = protectedGame(GAME_ID, false);
+        expired.setPasswordResetExpiresAt(LocalDateTime.now().minusMinutes(1));
+        when(gameRepo.findByPasswordResetTokenHash(anyString())).thenReturn(Optional.of(expired));
+        assertThrows(InvalidPasswordResetTokenException.class,
+                () -> gameService.confirmPasswordReset("expired", "nueva-clave"));
+        verify(gameRepo, never()).save(any(Game.class));
     }
 
     // ---------------------------------------------------------------
@@ -362,28 +462,49 @@ class GameServiceTest {
     @Test
     @DisplayName("getParticipants nunca devuelve el email completo")
     void getParticipants_masksEmailAddresses() {
+        when(gameRepo.findById(GAME_ID)).thenReturn(Optional.of(game(GAME_ID, false)));
         when(participantRepo.findByGameId(GAME_ID))
                 .thenReturn(List.of(participant(1L, "ana@test.com")));
 
-        List<ParticipantDTO> participants = gameService.getParticipants("abc12345");
+        ParticipantListResponse response = gameService.getParticipants("abc12345");
+        List<ParticipantDTO> participants = response.participants();
 
         assertEquals(1, participants.size());
         assertEquals("an***@test.com", participants.get(0).email());
         assertNotEquals("ana@test.com", participants.get(0).email());
+        assertFalse(response.passwordRequired());
+        assertFalse(response.recoveryAvailable());
     }
 
     @Test
     @DisplayName("getParticipants informa de quién ha confirmado el email")
     void getParticipants_reportsConfirmationState() {
+        when(gameRepo.findById(GAME_ID)).thenReturn(Optional.of(game(GAME_ID, false)));
         when(participantRepo.findByGameId(GAME_ID)).thenReturn(List.of(
                 participant(1L, "ana@test.com"),
                 unconfirmedParticipant(2L, "bruno@test.com")
         ));
 
-        List<ParticipantDTO> participants = gameService.getParticipants(GAME_ID);
+        ParticipantListResponse response = gameService.getParticipants(GAME_ID);
+        List<ParticipantDTO> participants = response.participants();
 
         assertTrue(participants.get(0).confirmed());
         assertFalse(participants.get(1).confirmed());
+    }
+
+    @Test
+    @DisplayName("getParticipants indica si el sorteo pide contraseña y si hay recuperación")
+    void getParticipants_reportsPasswordAndRecoveryAvailability() {
+        Game game = protectedGame(GAME_ID, false);
+        game.setOwnerEmail("owner@example.com");
+        when(gameRepo.findById(GAME_ID)).thenReturn(Optional.of(game));
+        when(participantRepo.findByGameId(GAME_ID)).thenReturn(List.of());
+
+        ParticipantListResponse response = gameService.getParticipants(GAME_ID);
+
+        assertTrue(response.passwordRequired());
+        assertTrue(response.recoveryAvailable());
+        assertTrue(response.participants().isEmpty());
     }
 
     // ---------------------------------------------------------------

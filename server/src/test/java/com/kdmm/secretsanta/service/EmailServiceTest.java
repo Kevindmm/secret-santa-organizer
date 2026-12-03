@@ -255,6 +255,42 @@ class EmailServiceTest {
     }
 
     @Test
+    void buildPasswordResetEmailJson_escapesGameAndUsesSpanishCopy() throws Exception {
+        JsonNode payload = objectMapper.readTree(emailService.buildPasswordResetEmailJson(
+                "<b>Navidad</b>", "owner@test.com",
+                "https://app.test/recuperar?token=abc_DEF-123", "es"));
+
+        String html = payload.path("htmlContent").asText();
+
+        assertEquals("owner@test.com", payload.path("to").get(0).path("email").asText());
+        assertTrue(html.contains("&lt;b&gt;Navidad&lt;/b&gt;"));
+        assertTrue(html.contains("href=\"https://app.test/recuperar?token=abc_DEF-123\""));
+        assertTrue(html.contains("<html lang=\"es\">"));
+        assertTrue(html.contains("Cambia tu contrase\u00F1a"));
+        assertTrue(payload.path("subject").asText().contains("Navidad"));
+    }
+
+    @Test
+    void buildPasswordResetEmailJson_usesEnglishCopy() throws Exception {
+        JsonNode payload = objectMapper.readTree(emailService.buildPasswordResetEmailJson(
+                "Navidad", "owner@test.com",
+                "https://app.test/recuperar?token=abc", "en"));
+
+        String html = payload.path("htmlContent").asText();
+
+        assertTrue(html.contains("<html lang=\"en\">"));
+        assertTrue(html.contains("Change your password"));
+        assertFalse(html.contains("Cambia tu contrase\u00F1a"));
+        assertTrue(payload.path("subject").asText().contains("Change the password"));
+    }
+
+    @Test
+    void buildPasswordResetEmailJson_rejectsNonHttpLinks() {
+        assertThrows(IllegalArgumentException.class, () -> emailService.buildPasswordResetEmailJson(
+                "Navidad", "owner@test.com", "javascript:alert(1)", "es"));
+    }
+
+    @Test
     void sendJoinConfirmation_doesNotCallBrevoWhenSenderIsMissing() {
         EmailService withoutSender =
                 new EmailService(objectMapper, "test-api-key", "   ", "Secret Santa");

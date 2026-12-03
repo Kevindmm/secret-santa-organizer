@@ -50,7 +50,19 @@ record EmailCopy(
         String assignmentTextTipsTitle,
         String assignmentTextFooter,
         String assignmentSubjectNoYear,
-        String assignmentSubjectWithYear
+        String assignmentSubjectWithYear,
+
+        String resetHtmlTitle,
+        String resetPreheader,
+        String resetHeading,
+        String resetButton,
+        String resetLinkHint,
+        String resetCardFooter,
+        String resetBody,
+        String resetTextAction,
+        String resetFooter,
+        String resetSubjectNoGame,
+        String resetSubjectWithGame
 ) {
 
     private static final EmailCopy SPANISH = new EmailCopy(
@@ -98,7 +110,19 @@ record EmailCopy(
             "TRES CONSEJOS",
             "Guarda este correo: es tu \u00FAnica copia de la asignaci\u00F3n.\nSecret Santa Organizer",
             "\uD83C\uDF81 \u00A1Tu amigo invisible ha sido asignado!",
-            "\uD83C\uDF81 Tu amigo invisible %s ya est\u00E1 listo"
+            "\uD83C\uDF81 Tu amigo invisible %s ya est\u00E1 listo",
+
+            "Cambia tu contrase\u00F1a",
+            "Cambia la contrase\u00F1a del organizador de tu amigo invisible.",
+            "Cambia tu contrase\u00F1a",
+            "Cambiar contrase\u00F1a",
+            "Si el bot\u00F3n no funciona, copia este enlace en tu navegador:",
+            "Hecho con cari\u00F1o para que nadie se quede sin regalo.",
+            "Has pedido cambiar la contrase\u00F1a de organizador de %s. El enlace caduca en una hora.",
+            "Cambia tu contrase\u00F1a abriendo este enlace:",
+            "Si no has sido t\u00FA, ignora este correo: tu contrase\u00F1a actual sigue funcionando.",
+            "Cambia la contrase\u00F1a de tu amigo invisible",
+            "Cambia la contrase\u00F1a de \"%s\""
     );
 
     private static final EmailCopy ENGLISH = new EmailCopy(
@@ -146,7 +170,19 @@ record EmailCopy(
             "THREE TIPS",
             "Keep this email: it is your only copy of the assignment.\nSecret Santa Organizer",
             "\uD83C\uDF81 Your Secret Santa has been assigned!",
-            "\uD83C\uDF81 Your Secret Santa %s is ready"
+            "\uD83C\uDF81 Your Secret Santa %s is ready",
+
+            "Change your password",
+            "Change the organizer password for your Secret Santa.",
+            "Change your password",
+            "Change password",
+            "If the button does not work, copy this link into your browser:",
+            "Made with care so nobody is left without a gift.",
+            "You asked to change the organizer password for %s. The link expires in one hour.",
+            "Change your password by opening this link:",
+            "If this wasn't you, ignore this email: your current password still works.",
+            "Change your Secret Santa password",
+            "Change the password for \"%s\""
     );
 
     static EmailCopy forLanguage(String language) {

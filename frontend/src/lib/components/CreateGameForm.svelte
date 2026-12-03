@@ -23,6 +23,7 @@
   let exchangeDate = '';
   let minDate = '';
   let adminPassword = '';
+  let ownerEmail = '';
   let loading = false;
   /** @type {{ key: string, params?: Record<string, string | number> } | null} */
   let error = null;
@@ -64,6 +65,12 @@
       return;
     }
 
+    const email = ownerEmail.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      error = { key: 'create.errorOwnerEmail' };
+      return;
+    }
+
     loading = true;
     error = null;
 
@@ -75,7 +82,8 @@
           name: gameName,
           maxPrice: maxPrice,
           exchangeDate: exchangeDate,
-          adminPassword: adminPassword
+          adminPassword: adminPassword,
+          ownerEmail: email
         })
       });
 
@@ -331,10 +339,32 @@
         </p>
       </div>
 
+      <div class="field">
+        <label class="field-label" for="ownerEmail">{$translator('create.ownerEmailLabel')}</label>
+        <div class="input-wrap">
+          <Mail class="input-icon" size={18} aria-hidden="true" />
+          <input
+            id="ownerEmail"
+            class="input"
+            type="email"
+            bind:value={ownerEmail}
+            placeholder={$translator('create.ownerEmailPlaceholder')}
+            required
+            maxlength="255"
+            autocomplete="email"
+            disabled={loading}
+          />
+        </div>
+        <p class="field-hint">{$translator('create.ownerEmailHint')}</p>
+      </div>
+
       <button
         type="submit"
         class="btn btn-primary btn-block submit-btn"
-        disabled={loading || !gameName.trim() || adminPassword.length < 6}
+        disabled={loading ||
+          !gameName.trim() ||
+          !ownerEmail.trim() ||
+          adminPassword.length < 6}
       >
         {#if loading}
           <span class="spinner" aria-hidden="true"></span>

@@ -54,7 +54,7 @@ class RateLimitFilterLocalizationTest {
         // exercise the localized 429 path.
         RateLimitFilter filter = new RateLimitFilter(
                 new RateLimiter(), new ApiMessages(source),
-                true, 0, 10, 3, 20, 10, 5);
+                true, 0, 10, 3, 20, 10, 5, 5, 10);
 
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/games");
         request.setRemoteAddr("127.0.0.1");

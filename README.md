@@ -2,7 +2,7 @@
 
 Full-stack application for organizing Secret Santa gift exchanges. A game is created with a budget and a date, participants join with a share code, and the backend performs a fair random draw and emails each participant their assigned person.
 
-There are no user accounts: the game code is the only way into a game, and an organizer password chosen at creation protects deletions. Running the draw asks for a typed confirmation in the UI. The project is split into a SvelteKit frontend and a Spring Boot API, with PostgreSQL as the database.
+There are no user accounts: the game code is the only way into a game, and an organizer password chosen at creation protects the draw and deletions. The creator also provides an owner email, used only to recover that password. The project is split into a SvelteKit frontend and a Spring Boot API, with PostgreSQL as the database.
 
 ## Live demo
 
@@ -38,11 +38,11 @@ The frontend is hosted on Vercel, the API on Render and the database on Supabase
 The UI is a single page with two tabs:
 
 1. **Unirme**: sends `POST /api/games/{code}/participants` with the participant data and wishlist. It is the default tab, because most visitors arrive with a code. The participant stays pending until they open the confirmation link sent by email.
-2. **Crear intercambio**: sends `POST /api/games` with the name, budget, date and organizer password, then shows the generated share code.
+2. **Crear intercambio**: sends `POST /api/games` with the name, budget, date, organizer password and owner email, then shows the generated share code.
 
-The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and runs the draw with `POST /api/games/{code}/assign`. Listing participants and running the draw need only the game code. Before drawing, the panel asks the organizer to type the current language's word (`CONFIRMO` in Spanish, `CONFIRM` in English) as a safety check. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. The organizer password is only requested when removing a participant or deleting the whole game, and it is sent in the `X-Game-Password` header.
+The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and runs the draw with `POST /api/games/{code}/assign`. Listing participants needs only the game code. Drawing requires the organizer password in `X-Game-Password`; legacy games without a hash still draw directly. If the game has an owner email, the password prompt also offers `He olvidado la contraseña`, which sends a reset link to that address. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. Removing a participant or deleting the whole game also asks for the password in the same header.
 
-The confirmation link from the email opens `/confirmar?token=...`. That page calls `POST /api/participants/confirm` and shows whether the address was verified, the link expired or the draw already happened.
+The confirmation link from the email opens `/confirmar?token=...`. That page calls `POST /api/participants/confirm` and shows whether the address was verified, the link expired or the draw already happened. The password reset link opens `/recuperar?token=...`, where the owner chooses a new password.
 
 The API base URL is read from `PUBLIC_API_URL` (see `frontend/src/lib/config.js`). If it is not defined, the app points to the deployed Render backend, so a local frontend must set it explicitly. Styling is plain CSS; no Tailwind or UI framework is used.
 
@@ -52,7 +52,7 @@ A small status widget in the header polls `/actuator/health` on page load and sh
 
 The interface is available in Spanish and English. Spanish is the default and the fallback. On the first visit the server picks the language from the `locale` cookie or, if it is missing, from the browser's `Accept-Language` header, and renders `<html lang="...">` accordingly, so there is no flash of the wrong language. The `EN` / `ES` toggle in the header switches instantly without a reload and stores the choice in the same cookie and in `localStorage`.
 
-Translations live in `frontend/src/lib/i18n/messages/es.json` and `en.json` as flat key/value dictionaries. Components call `t('key', { placeholder })` from `frontend/src/lib/i18n`; legacy-mode components use `$translator(...)` so their templates react to the toggle. Adding a string means adding the key and its placeholders to both files; `npm run check` fails if the dictionaries drift apart. API errors and validation messages also follow the language selected in the app through the `Accept-Language` request header (Spanish by default, English when requested), and the response echoes it in `Content-Language`. Emails use the language each participant had selected when they joined, not the organizer's language at draw time: confirmation and assignment messages exist in Spanish and English, and legacy participants without a stored language receive Spanish. The UI still maps known API failures to translated messages.
+Translations live in `frontend/src/lib/i18n/messages/es.json` and `en.json` as flat key/value dictionaries. Components call `t('key', { placeholder })` from `frontend/src/lib/i18n`; legacy-mode components use `$translator(...)` so their templates react to the toggle. Adding a string means adding the key and its placeholders to both files; `npm run check` fails if the dictionaries drift apart. API errors and validation messages also follow the language selected in the app through the `Accept-Language` request header (Spanish by default, English when requested), and the response echoes it in `Content-Language`. Confirmation and assignment emails use the language each participant had selected when they joined, not the organizer's language at draw time; legacy participants without a stored language receive Spanish. Password reset emails follow the language of the reset request. The UI still maps known API failures to translated messages.
 
 ### Backend
 
@@ -63,24 +63,37 @@ controller -> service -> repository -> PostgreSQL
 ```
 
 - `GameController` exposes the game and participant REST endpoints.
+- `PasswordResetController` confirms a password reset from the emailed token.
 - `ParticipantController` confirms a participant from the double opt-in token.
-- `GameService` contains the business rules: game creation, participant registration and confirmation, participant deletion, game deletion, listing and the draw.
+- `GameService` contains the business rules: game creation, participant registration and confirmation, participant deletion, game deletion, listing, password recovery and the draw.
 - `GameRepository` and `ParticipantRepository` are Spring Data JPA repositories.
-- `EmailService` sends the confirmation and assignment emails through the Brevo HTTP API.
+- `EmailService` sends the confirmation, assignment and password reset emails through the Brevo HTTP API.
 - `GlobalExceptionHandler` maps domain exceptions to HTTP status codes.
 
 ### Organizer password
 
 Every new game is created with a password chosen by its creator (6 to 72 characters). Only a BCrypt hash is stored in `game.admin_password_hash`; the plain password never reaches the database or the logs, and it is not stored in the browser either. The API never returns it, so other organizers must receive it separately.
 
-The password is required in the `X-Game-Password` header only for deletions:
+The password is required in the `X-Game-Password` header for:
 
+- running the draw: `POST /api/games/{gameId}/assign`;
 - removing a participant: `DELETE /api/games/{gameId}/participants/{participantId}`;
 - deleting the game: `DELETE /api/games/{gameId}`.
 
-Joining, listing participants, confirming an email and running the draw do not need it. The draw asks for a written confirmation in the UI instead (`CONFIRMO` in Spanish, `CONFIRM` in English, case-insensitive), but the API itself does not check the organizer password. A wrong or missing password on a deletion returns `403` with `{"error":"La contraseña de organizador no es correcta."}`.
+Joining, listing participants and confirming an email do not need it. The Santa panel asks for the password before drawing; there is no typed confirmation anymore. A wrong or missing password returns `403` with `{"error":"La contraseña de organizador no es correcta."}`.
 
-Games created before this feature have `admin_password_hash = null`. They keep working exactly as before, without a password, so an upgrade does not lock anyone out of an existing game.
+Games created before this feature have `admin_password_hash = null`. They keep working without a password for the draw and deletions, so an upgrade does not lock anyone out of an existing game; they also have no owner email, so they cannot use password recovery.
+
+### Password recovery
+
+New games record the creator's email in `game.owner_email`. It is the only recovery channel, because there are no accounts: proving ownership means receiving the reset link.
+
+1. The organizer sends `POST /api/games/{gameId}/password-reset` with `{"email":"..."}` from the Santa panel.
+2. The API always answers `202` with no body, whether the game exists or the address matches. This avoids turning the endpoint into an account enumerator.
+3. Only when the normalized address equals the stored owner email does the API create a random 32-byte token, store its SHA-256 hash (never the token), set a 1-hour expiry and email a link to `{FRONTEND_URL}/recuperar?token=...`. A new request invalidates the previous token, and a 2-minute cooldown prevents mailbox flooding.
+4. The page calls `POST /api/password-reset/confirm` with `{"token":"...","newPassword":"..."}`. A valid token replaces the BCrypt hash and clears the token fields; an invalid or expired token returns `400`.
+
+Anyone who knows the game code can request a reset, but only the owner's inbox receives the link. Legacy games, or games without an owner email, hide the option and cannot be recovered.
 
 ### Double opt-in
 
@@ -110,9 +123,10 @@ Once the draw is done, the game is marked as assigned and participants can no lo
 - Logs use masked addresses plus the `messageId` that Brevo returns for each accepted message, which can be searched in the Brevo dashboard.
 - User-provided names and wishlists are HTML-escaped before being inserted into the email.
 - Confirmation and assignment emails use the language stored with the participant at join time (`preferred_language`). Existing participants without it, or joins without a language header, receive Spanish; the organizer's language at draw time does not override it.
+- Password reset emails are sent only to the stored owner address and use the language of the reset request.
 - The Brevo payload is built with Jackson, so quotes or line breaks cannot break the JSON.
 - Emails are sent in parallel through HTTPS requests; the API key is never logged.
-- Rate limits and a maximum of 100 participants per game reduce abuse of the email flow.
+- Rate limits (including the password reset request and confirmation) and a maximum of 100 participants per game reduce abuse of the email flow.
 
 If `MAIL_FROM` or `BREVO_API_KEY` is missing, the application still starts and the draw still works, but no email is sent. The problem is logged at startup and the draw response reports how many messages the mail provider accepted, so the UI never claims delivery when nothing was sent.
 
@@ -130,22 +144,24 @@ Without credentials, local runs simply skip delivery: the draw succeeds and the 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/api/games` | Global totals only: number of games and participants |
-| `POST` | `/api/games` | Create a game with its organizer password and return the share code |
+| `POST` | `/api/games` | Create a game with its organizer password and owner email, and return the share code |
 | `POST` | `/api/games/{gameId}/participants` | Join a game; starts the email confirmation |
 | `POST` | `/api/participants/confirm` | Confirm an address with the token from the email |
-| `GET` | `/api/games/{gameCode}/participants` | List participants with masked emails and confirmation state |
-| `POST` | `/api/games/{gameId}/assign` | Run the draw and return how many emails Brevo accepted (`emailsDispatched`) out of `participants` |
+| `GET` | `/api/games/{gameCode}/participants` | List participants with masked emails, status, and whether the draw needs a password or offers recovery |
+| `POST` | `/api/games/{gameId}/assign` | Run the draw and return how many emails Brevo accepted (`emailsDispatched`) out of `participants` (`X-Game-Password` required unless the game has no hash) |
+| `POST` | `/api/games/{gameId}/password-reset` | Request a recovery email; always answers `202` and only emails the stored owner |
+| `POST` | `/api/password-reset/confirm` | Set a new password with the token from the recovery email |
 | `DELETE` | `/api/games/{gameId}/participants/{participantId}` | Remove a participant before the draw (`X-Game-Password` required) |
 | `DELETE` | `/api/games/{gameId}` | Delete a game and all its participants (`X-Game-Password` required) |
 
-Game codes are 8 characters, uppercase. Requests and responses use JSON. Send `Accept-Language: es` or `Accept-Language: en` to choose the language of error and validation messages; without the header, or with an unsupported language, the API answers in Spanish and returns the chosen language in `Content-Language`. When joining, the same header is stored with the participant and selects the language of their confirmation and assignment emails.
+Game codes are 8 characters, uppercase. Requests and responses use JSON. Send `Accept-Language: es` or `Accept-Language: en` to choose the language of error and validation messages; without the header, or with an unsupported language, the API answers in Spanish and returns the chosen language in `Content-Language`. When joining, the same header is stored with the participant and selects the language of their confirmation and assignment emails. The password reset email uses the language of the reset request.
 
 Quick check once the backend is running:
 
 ```bash
 curl -X POST http://localhost:8080/api/games \
   -H "Content-Type: application/json" \
-  -d '{"name":"Test","maxPrice":10,"exchangeDate":"2026-12-24","adminPassword":"santa-2026"}'
+  -d '{"name":"Test","maxPrice":10,"exchangeDate":"2026-12-24","adminPassword":"santa-2026","ownerEmail":"owner@example.com"}'
 ```
 
 ## Requirements
@@ -234,7 +250,7 @@ cd server
 ./mvnw test
 ```
 
-Backend tests use an in-memory H2 database and do not require PostgreSQL. They cover the draw, the organizer password, double opt-in and confirmation tokens, deletions, email formatting, the Brevo integration (with HTTP mocked), rate limits, masking and the health endpoint.
+Backend tests use an in-memory H2 database and do not require PostgreSQL. They cover the draw and its password, the organizer password, password recovery and tokens, double opt-in and confirmation tokens, deletions, email formatting, the Brevo integration (with HTTP mocked), rate limits, masking and the health endpoint.
 
 ```bash
 cd frontend
@@ -261,7 +277,7 @@ This starts PostgreSQL and the Spring Boot API on `http://localhost:8080`. The f
 | The UI shows no participants | The frontend points to Render; check `PUBLIC_API_URL` in `frontend/.env` |
 | CORS error in the browser | The frontend origin is not allowed in `CorsWebConfig`; localhost is allowed by default |
 | Draw returns `emailsDispatched: 0` | `MAIL_FROM` or `BREVO_API_KEY` is missing or invalid; the startup log explains which one |
-| Deletion returns HTTP 403 | The organizer password is missing or wrong; legacy games without a password never return 403 |
+| Deletion or draw returns HTTP 403 | The organizer password is missing or wrong; legacy games without a password never return 403 |
 | Confirmation link says it expired | Tokens last 48 hours; join again to receive a new one |
 | Draw returns HTTP 409 | The game was already drawn; create a new game to test again |
 
@@ -277,7 +293,7 @@ This starts PostgreSQL and the Spring Boot API on `http://localhost:8080`. The f
 | `MAIL_FROM` | empty | Verified sender address in Brevo |
 | `MAIL_FROM_NAME` | `Secret Santa Organizer` | Sender display name |
 | `BREVO_API_KEY` | empty | Brevo API v3 key (`xkeysib-...`) |
-| `FRONTEND_URL` | demo / `http://localhost:5173` | Base URL for the confirmation link |
+| `FRONTEND_URL` | demo / `http://localhost:5173` | Base URL for confirmation and password reset links |
 | `RATE_LIMIT_ENABLED` | `true` | Enable or disable rate limiting |
 | `RATE_LIMIT_CREATE_GAMES` | `5` | Games per hour and IP |
 | `RATE_LIMIT_JOIN` | `10` | Joins per minute and IP |
@@ -285,6 +301,8 @@ This starts PostgreSQL and the Spring Boot API on `http://localhost:8080`. The f
 | `RATE_LIMIT_CONFIRM` | `20` | Confirmation attempts per minute and IP |
 | `RATE_LIMIT_DELETE_PARTICIPANT` | `10` | Participant deletions per minute and IP |
 | `RATE_LIMIT_DELETE_GAME` | `5` | Game deletions per minute and IP |
+| `RATE_LIMIT_PASSWORD_RESET` | `5` | Password reset requests per 15 minutes and IP |
+| `RATE_LIMIT_PASSWORD_RESET_CONFIRM` | `10` | Password reset confirmations per minute and IP |
 | `PUBLIC_API_URL` | deployed backend | Frontend API base URL |
 
 Secrets such as `MAIL_FROM` and `BREVO_API_KEY` are read from environment variables and must never be committed. The repository only contains empty defaults.
@@ -300,7 +318,8 @@ Secrets such as `MAIL_FROM` and `BREVO_API_KEY` are read from environment variab
 
 ## Design decisions and limitations
 
-- There are no user accounts. A game code lets anyone join, list participants or run the draw; the organizer password, chosen at creation, is required only to delete data. Anyone who receives the password can delete the game or its participants, so share it privately. The draw relies on the UI's typed confirmation as a guard against accidental clicks, not as an authorization check.
+- There are no user accounts. A game code lets anyone join, list participants or request a password reset; running the draw and deleting data require the organizer password chosen at creation. Anyone who receives the password can run the draw or delete data, so share it privately. The Santa panel asks for it before drawing, but the check is enforced by the API, not only by the UI.
+- Password recovery proves ownership through the owner email stored at creation. The request endpoint always answers `202`, and only a matching owner receives a single-use link that expires after one hour; the token is stored as a SHA-256 hash. Legacy games and games without an owner email cannot recover. The owner email is never returned by the API.
 - Confirmation tokens are single-purpose, random and expire after 48 hours. They are stored as plain values so the emailed link can be resolved with one indexed lookup; they cannot be used to read participant data.
 - Emails are verified with a free double opt-in: only addresses that open the emailed link enter the draw. This proves access to the mailbox without depending on a paid validation API.
 - Rate limits are stored in memory, so they reset when the backend restarts and are not shared between multiple instances. This is acceptable for the current single-instance deployment; a shared store such as Redis is the natural next step if Render scales out.

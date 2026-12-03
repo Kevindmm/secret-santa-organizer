@@ -36,6 +36,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final Duration ASSIGN_WINDOW = Duration.ofMinutes(1);
     private static final Duration CONFIRM_WINDOW = Duration.ofMinutes(1);
     private static final Duration DELETE_WINDOW = Duration.ofMinutes(1);
+    private static final Duration PASSWORD_RESET_WINDOW = Duration.ofMinutes(15);
 
     private final RateLimiter rateLimiter;
     private final ApiMessages messages;
@@ -47,6 +48,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final int confirmPerMinute;
     private final int deleteParticipantPerMinute;
     private final int deleteGamePerMinute;
+    private final int passwordResetPer15Minutes;
+    private final int passwordResetConfirmPerMinute;
 
     public RateLimitFilter(
             RateLimiter rateLimiter,
@@ -57,7 +60,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             @Value("${app.rate-limit.assign-per-minute:3}") int assignPerMinute,
             @Value("${app.rate-limit.confirm-per-minute:20}") int confirmPerMinute,
             @Value("${app.rate-limit.delete-participant-per-minute:10}") int deleteParticipantPerMinute,
-            @Value("${app.rate-limit.delete-game-per-minute:5}") int deleteGamePerMinute) {
+            @Value("${app.rate-limit.delete-game-per-minute:5}") int deleteGamePerMinute,
+            @Value("${app.rate-limit.password-reset-per-15-minutes:5}") int passwordResetPer15Minutes,
+            @Value("${app.rate-limit.password-reset-confirm-per-minute:10}")
+            int passwordResetConfirmPerMinute) {
         this.rateLimiter = rateLimiter;
         this.messages = messages;
         this.enabled = enabled;
@@ -67,10 +73,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.confirmPerMinute = confirmPerMinute;
         this.deleteParticipantPerMinute = deleteParticipantPerMinute;
         this.deleteGamePerMinute = deleteGamePerMinute;
+        this.passwordResetPer15Minutes = passwordResetPer15Minutes;
+        this.passwordResetConfirmPerMinute = passwordResetConfirmPerMinute;
         log.info("Rate limits: enabled={}, createGames={}/h, join={}/min, assign={}/min, "
-                        + "confirm={}/min, deleteParticipant={}/min, deleteGame={}/min",
+                        + "confirm={}/min, deleteParticipant={}/min, deleteGame={}/min, "
+                        + "passwordReset={}/15min, passwordResetConfirm={}/min",
                 enabled, createGamesPerHour, joinPerMinute, assignPerMinute,
-                confirmPerMinute, deleteParticipantPerMinute, deleteGamePerMinute);
+                confirmPerMinute, deleteParticipantPerMinute, deleteGamePerMinute,
+                passwordResetPer15Minutes, passwordResetConfirmPerMinute);
     }
 
     @Override
@@ -125,6 +135,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
             }
             if (path.matches("/api/participants/confirm/?")) {
                 return new Limit("confirm-participant", confirmPerMinute, CONFIRM_WINDOW);
+            }
+            if (path.matches("/api/games/[^/]+/password-reset/?")) {
+                return new Limit("request-password-reset", passwordResetPer15Minutes,
+                        PASSWORD_RESET_WINDOW);
+            }
+            if (path.matches("/api/password-reset/confirm/?")) {
+                return new Limit("confirm-password-reset", passwordResetConfirmPerMinute,
+                        CONFIRM_WINDOW);
             }
         }
 

@@ -7,10 +7,24 @@ CREATE TABLE IF NOT EXISTS game (
     max_price DECIMAL(19, 2),
     exchange_date DATE,
     assignments_done BOOLEAN DEFAULT false,
-    admin_password_hash VARCHAR(255)
+    admin_password_hash VARCHAR(255),
+    owner_email VARCHAR(255),
+    password_reset_token_hash VARCHAR(64),
+    password_reset_expires_at TIMESTAMP,
+    password_reset_sent_at TIMESTAMP
 );
 
 ALTER TABLE game ADD COLUMN IF NOT EXISTS admin_password_hash VARCHAR(255);
+-- The owner address is used only to recover the organizer password. Legacy
+-- games keep it null and cannot use the recovery flow.
+ALTER TABLE game ADD COLUMN IF NOT EXISTS owner_email VARCHAR(255);
+-- Only the SHA-256 hash of the reset token is stored, never the token itself.
+ALTER TABLE game ADD COLUMN IF NOT EXISTS password_reset_token_hash VARCHAR(64);
+ALTER TABLE game ADD COLUMN IF NOT EXISTS password_reset_expires_at TIMESTAMP;
+ALTER TABLE game ADD COLUMN IF NOT EXISTS password_reset_sent_at TIMESTAMP;
+
+CREATE INDEX IF NOT EXISTS idx_game_password_reset_token
+    ON game(password_reset_token_hash);
 
 CREATE TABLE IF NOT EXISTS participant (
     id BIGSERIAL PRIMARY KEY,
