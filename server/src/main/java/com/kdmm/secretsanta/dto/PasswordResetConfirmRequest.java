@@ -7,6 +7,6 @@ public record PasswordResetConfirmRequest(
         @NotBlank(message = "{validation.passwordReset.token.required}")
         String token,
         @NotBlank(message = "{validation.game.password.required}")
-        @Size(min = 6, max = 72, message = "{validation.game.password.size}")
+        @Size(min = 6, max = 128, message = "{validation.game.password.size}")
         String newPassword
 ) {}

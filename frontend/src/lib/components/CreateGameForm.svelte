@@ -334,7 +334,7 @@
             placeholder={$translator('create.passwordPlaceholder')}
             required
             minlength="6"
-            maxlength="72"
+            maxlength="128"
             autocomplete="new-password"
             disabled={loading}
           />

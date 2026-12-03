@@ -868,7 +868,7 @@
                 type="password"
                 bind:value={deletePassword}
                 on:input={() => (deletePasswordError = null)}
-                maxlength="72"
+                maxlength="128"
                 autocomplete="current-password"
                 disabled={validatingDelete}
                 use:focusOnMount
@@ -995,7 +995,7 @@
                     type="password"
                     bind:value={drawPassword}
                     on:input={() => (drawPasswordError = null)}
-                    maxlength="72"
+                    maxlength="128"
                     autocomplete="current-password"
                     disabled={adminLoading}
                     aria-label={$translator('santa.drawPasswordAria')}

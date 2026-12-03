@@ -22,6 +22,7 @@ import com.kdmm.secretsanta.model.Game;
 import com.kdmm.secretsanta.model.Participant;
 import com.kdmm.secretsanta.repository.GameRepository;
 import com.kdmm.secretsanta.repository.ParticipantRepository;
+import com.kdmm.secretsanta.security.PepperedPasswordEncoder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
@@ -29,7 +30,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.math.BigDecimal;
@@ -65,6 +65,8 @@ class GameServiceTest {
 
     private static final String GAME_ID = "ABC12345";
     private static final String ADMIN_PASSWORD = "santa-2026";
+    private static final String TEST_PEPPER =
+            "test-only-pepper-0123456789abcdef0123456789abcdef";
     private static final String FRONTEND_URL = "https://app.test";
     private static final LocalDate EXCHANGE_DATE = LocalDate.of(2026, 12, 24);
 
@@ -79,8 +81,8 @@ class GameServiceTest {
         gameRepo = mock(GameRepository.class);
         participantRepo = mock(ParticipantRepository.class);
         emailService = mock(EmailService.class);
-        // A low cost keeps the password tests fast; production uses the default.
-        passwordEncoder = new BCryptPasswordEncoder(4);
+        // A low cost keeps the password tests fast; production uses cost 12.
+        passwordEncoder = PepperedPasswordEncoder.fromConfig(TEST_PEPPER, "v1", "", 4);
         gameService = new GameService(
                 gameRepo, participantRepo, emailService, passwordEncoder, FRONTEND_URL);
     }

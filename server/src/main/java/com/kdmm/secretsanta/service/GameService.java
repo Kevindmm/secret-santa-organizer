@@ -507,6 +507,14 @@ public class GameService {
             log.warn("Admin action rejected: wrong organizer password for game {}", game.getId());
             throw new InvalidGamePasswordException();
         }
+
+        // Opportunistically migrate legacy hashes and old pepper versions
+        // after a successful check, so rotation does not require a mass update.
+        if (passwordEncoder.upgradeEncoding(hash)) {
+            game.setAdminPasswordHash(passwordEncoder.encode(adminPassword));
+            gameRepo.save(game);
+            log.info("Organizer password hash upgraded for game {}", game.getId());
+        }
     }
 
     private JoinResult startConfirmation(Participant participant, String gameName) {

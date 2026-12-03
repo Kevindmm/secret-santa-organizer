@@ -286,7 +286,7 @@
   "privacy.rightsTitle": "Tus derechos",
   "privacy.rightsBody": "Puedes solicitar acceso, rectificación, supresión, oposición, limitación y portabilidad, y retirar tu consentimiento. Contacta con el organizador o abre una incidencia en el repositorio. También puedes reclamar ante la Agencia Española de Protección de Datos (AEPD).",
   "privacy.securityTitle": "Seguridad",
-  "privacy.securityBody": "Las contraseñas se guardan solo como hash BCrypt. Los emails se muestran enmascarados en el panel. Los tokens de confirmación y recuperación son aleatorios; el de recuperación se guarda hasheado, caduca en una hora y es de un solo uso. El servicio se sirve por HTTPS.",
+  "privacy.securityBody": "Las contraseñas se guardan con un pepper de servidor (HMAC-SHA256) y BCrypt, nunca en texto plano ni como hash sin pepper. Los emails se muestran enmascarados en el panel. Los tokens de confirmación y recuperación son aleatorios; el de recuperación se guarda hasheado, caduca en una hora y es de un solo uso. El servicio se sirve por HTTPS.",
   "privacy.contactTitle": "Contacto",
   "privacy.contactBody": "Repositorio: github.com/Kevindmm/secret-santa-organizer. Si eres participante, el primer contacto es el organizador del intercambio.",
   "privacy.backHome": "Volver al inicio",

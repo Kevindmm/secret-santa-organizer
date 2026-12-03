@@ -24,8 +24,10 @@ import java.util.Map;
 
 /**
  * Applies rate limits to the actions that can trigger emails, create data or
- * guess an organizer password. Uses the first X-Forwarded-For hop when present
- * (Render/proxies) and falls back to the remote address.
+ * guess an organizer password. Behind Render the edge proxy appends the client
+ * address, so the last X-Forwarded-For hop is the trusted one; earlier hops are
+ * client-supplied and must not be used. Falls back to the remote address when
+ * the header is missing or malformed.
  */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
@@ -159,13 +161,40 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return null;
     }
 
-    private String clientIp(HttpServletRequest request) {
+    String clientIp(HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
-            // First entry is the original client; the rest are proxies.
-            return forwarded.split(",")[0].trim();
+            // The trusted edge proxy appends the address it observed, so the
+            // last hop is the only one a client cannot forge. Earlier values
+            // are accepted only to keep the header well-formed.
+            String[] hops = forwarded.split(",");
+            String candidate = hops[hops.length - 1].trim();
+            if (isIpLiteral(candidate)) {
+                return candidate;
+            }
         }
         return request.getRemoteAddr();
+    }
+
+    /**
+     * Cheap syntax check so a forged header cannot inject arbitrary text into
+     * rate-limit keys or logs. Accepts IPv4 and bracketed/unbracketed IPv6.
+     */
+    private boolean isIpLiteral(String value) {
+        if (value.isEmpty() || value.length() > 45) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean allowed = (c >= '0' && c <= '9')
+                    || (c >= 'a' && c <= 'f')
+                    || (c >= 'A' && c <= 'F')
+                    || c == '.' || c == ':' || c == '[' || c == ']';
+            if (!allowed) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private record Limit(String name, int maxRequests, Duration window) {}
