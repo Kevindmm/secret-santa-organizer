@@ -61,6 +61,7 @@ npm run dev
 - `GET /api/games` must NOT return game codes or per-game details, only global totals (games and participants). Per-game summaries would let anyone enumerate active exchanges.
 - Never store the organizer password in `localStorage`, return it from the API, or return `owner_email`.
 - Mask emails in API responses and logs (`an***@test.com`); HTML-escape names/wishlists in emails; never log the Brevo key or full addresses.
+- Production logging keeps `org.hibernate.orm.connections.pooling` and `com.zaxxer.hikari.pool.HikariPool` at `WARN` because their INFO lines print the JDBC URL and username. Never log `spring.datasource.url` or datasource credentials.
 - 100 participants per game; email-triggering endpoints are rate-limited in `RateLimitFilter`, including password reset requests and confirmations. Limits live in memory per instance and reset on restart. `clientIp` takes the last `X-Forwarded-For` hop because the Render edge appends the address it saw; earlier hops are client-supplied, and malformed values fall back to `getRemoteAddr()`.
 
 ## Frontend
