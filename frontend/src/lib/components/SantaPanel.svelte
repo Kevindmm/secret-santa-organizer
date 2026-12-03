@@ -119,8 +119,20 @@
   // Watch for game code changes and prefill the password saved at creation.
   $: normalizedAdminCode = adminGameCode.trim().toUpperCase();
 
+  // Every game code has exactly 8 characters (for example B5CFA447).
+  const GAME_CODE_LENGTH = 8;
   let lastLoadedCode = '';
-  $: if (normalizedAdminCode.length >= 3 && normalizedAdminCode !== lastLoadedCode) {
+
+  // While the code is incomplete, forget the last loaded code so that reaching
+  // the full length always triggers one request.
+  $: if (normalizedAdminCode.length < GAME_CODE_LENGTH) {
+    lastLoadedCode = '';
+  }
+
+  $: if (
+    normalizedAdminCode.length === GAME_CODE_LENGTH &&
+    normalizedAdminCode !== lastLoadedCode
+  ) {
     lastLoadedCode = normalizedAdminCode;
     // Do not keep the previous game's participants or password flags while the
     // new request is in flight.
@@ -133,18 +145,24 @@
   }
 
   // Opening the panel must refresh the list even when the code did not change,
-  // for example right after joining a game in the same session.
+  // for example right after joining a game in the same session. Only a complete
+  // code is queried.
   function openAdminPanel() {
     showAdminPanel = true;
     const code = adminGameCode.trim().toUpperCase();
-    if (code.length < 3) return;
 
-    lastLoadedCode = code;
     participants = [];
     passwordRequired = false;
     recoveryAvailable = false;
     drawPasswordOpen = false;
     recoveryOpen = false;
+
+    if (code.length !== GAME_CODE_LENGTH) {
+      lastLoadedCode = '';
+      return;
+    }
+
+    lastLoadedCode = code;
     fetchParticipants(code);
   }
 
@@ -506,7 +524,7 @@
 
   // Refresh when the tab regains focus, so confirmations made meanwhile show up.
   function handleWindowFocus() {
-    if (showAdminPanel && normalizedAdminCode.length >= 3 && !loadingParticipants) {
+    if (showAdminPanel && normalizedAdminCode.length === GAME_CODE_LENGTH && !loadingParticipants) {
       fetchParticipants(normalizedAdminCode);
     }
   }
@@ -657,7 +675,7 @@
                 bind:value={adminGameCode}
                 placeholder={$translator('santa.gameCodePlaceholder')}
                 required
-                maxlength="10"
+                maxlength="8"
                 autocomplete="off"
                 autocapitalize="characters"
                 spellcheck="false"
@@ -670,7 +688,7 @@
           </div>
 
           <!-- Participants list -->
-          {#if adminGameCode && adminGameCode.length >= 3}
+          {#if normalizedAdminCode.length === GAME_CODE_LENGTH}
             <section class="participants-section" aria-live="polite">
               <div class="section-head">
                 <h3>
@@ -687,7 +705,7 @@
                     type="button"
                     class="refresh-button"
                     on:click={() => fetchParticipants(normalizedAdminCode)}
-                    disabled={loadingParticipants}
+                    disabled={loadingParticipants || normalizedAdminCode.length !== GAME_CODE_LENGTH}
                     aria-label={$translator('santa.refresh')}
                     title={$translator('santa.refresh')}
                   >
@@ -832,7 +850,7 @@
             </button>
           </div>
 
-          {#if normalizedAdminCode.length >= 3}
+          {#if normalizedAdminCode.length === GAME_CODE_LENGTH}
             <div class="danger-zone">
               <div class="danger-copy">
                 <strong>{$translator('santa.dangerTitle')}</strong>
