@@ -92,6 +92,8 @@
 
       if (!response.ok) {
         participants = [];
+        passwordRequired = false;
+        recoveryAvailable = false;
         return;
       }
 
@@ -103,6 +105,8 @@
     } catch (error) {
       if (requestId === participantsRequestId) {
         participants = [];
+        passwordRequired = false;
+        recoveryAvailable = false;
       }
     } finally {
       clearTimeout(timeoutId);
@@ -194,6 +198,12 @@
   async function requestPasswordReset() {
     if (!normalizedAdminCode || requestingRecovery) return;
 
+    const email = recoveryEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      recoveryError = 'santa.recoveryEmailInvalid';
+      return;
+    }
+
     requestingRecovery = true;
     recoveryError = null;
 
@@ -203,7 +213,7 @@
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: recoveryEmail.trim() })
+          body: JSON.stringify({ email })
         }
       );
 
@@ -218,6 +228,7 @@
 
       // The API always answers 202, whether or not the address is the owner.
       recoverySent = true;
+      recoveryEmail = '';
     } catch {
       recoveryError = 'santa.recoveryError';
     } finally {

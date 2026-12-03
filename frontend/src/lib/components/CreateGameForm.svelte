@@ -101,6 +101,10 @@
       /** @type {{ gameId: string }} */
       const data = await response.json();
       successData = data;
+      // Do not keep personal data or the password in memory after the game
+      // has been created.
+      adminPassword = '';
+      ownerEmail = '';
     } catch {
       error = { key: 'create.errorNetwork' };
     } finally {
@@ -141,6 +145,7 @@
     gameName = '';
     maxPrice = 10;
     adminPassword = '';
+    ownerEmail = '';
     initDate();
   }
 </script>
@@ -355,7 +360,10 @@
             disabled={loading}
           />
         </div>
-        <p class="field-hint">{$translator('create.ownerEmailHint')}</p>
+        <p class="field-hint">
+          {$translator('create.ownerEmailHint')}
+          <a class="privacy-link" href="/privacidad">{$translator('privacy.linkLabel')}</a>
+        </p>
       </div>
 
       <button

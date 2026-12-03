@@ -7,6 +7,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import java.time.LocalDateTime;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -33,6 +36,37 @@ class ParticipantRepositoryTest {
 
         assertThrows(DataIntegrityViolationException.class,
                 () -> participantRepo.saveAndFlush(participant(first, "ana@test.com")));
+    }
+
+    @Test
+    void deleteUnconfirmedExpiredBefore_keepsConfirmedRecentAndLegacyRows() {
+        Game game = gameRepo.save(game("CCC33333"));
+        LocalDateTime now = LocalDateTime.now();
+
+        Participant expired = participant(game, "expired@test.com");
+        expired.setConfirmed(false);
+        expired.setConfirmationTokenExpiresAt(now.minusDays(8));
+        participantRepo.saveAndFlush(expired);
+
+        Participant recent = participant(game, "recent@test.com");
+        recent.setConfirmed(false);
+        recent.setConfirmationTokenExpiresAt(now.minusDays(1));
+        participantRepo.saveAndFlush(recent);
+
+        Participant confirmed = participant(game, "confirmed@test.com");
+        confirmed.setConfirmed(true);
+        confirmed.setConfirmationTokenExpiresAt(now.minusDays(8));
+        participantRepo.saveAndFlush(confirmed);
+
+        Participant legacy = participant(game, "legacy@test.com");
+        legacy.setConfirmed(false);
+        legacy.setConfirmationTokenExpiresAt(null);
+        participantRepo.saveAndFlush(legacy);
+
+        int deleted = participantRepo.deleteUnconfirmedExpiredBefore(now.minusDays(7));
+
+        assertEquals(1, deleted);
+        assertEquals(3, participantRepo.count());
     }
 
     private static Game game(String id) {

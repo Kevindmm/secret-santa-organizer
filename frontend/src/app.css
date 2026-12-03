@@ -277,6 +277,16 @@ p {
   line-height: 1.35;
 }
 
+.privacy-link {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.privacy-link:hover {
+  color: #f6e7b6;
+}
+
 .field-hint {
   margin: 0;
   color: var(--muted);

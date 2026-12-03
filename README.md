@@ -42,7 +42,7 @@ The UI is a single page with two tabs:
 
 The Santa panel is a modal opened from the header. It loads the participants of a game with `GET /api/games/{code}/participants`, shows masked email addresses with their state (`Sin confirmar`, `Confirmado` or `Asignado`), and runs the draw with `POST /api/games/{code}/assign`. Listing participants needs only the game code. Drawing requires the organizer password in `X-Game-Password`; legacy games without a hash still draw directly. If the game has an owner email, the password prompt also offers `He olvidado la contraseña`, which sends a reset link to that address. The refresh button reloads the list, and it also reloads when the tab regains focus, so confirmations made meanwhile appear without reopening the panel. Removing a participant or deleting the whole game also asks for the password in the same header.
 
-The confirmation link from the email opens `/confirmar?token=...`. That page calls `POST /api/participants/confirm` and shows whether the address was verified, the link expired or the draw already happened. The password reset link opens `/recuperar?token=...`, where the owner chooses a new password.
+The confirmation link from the email opens `/confirmar?token=...`. That page calls `POST /api/participants/confirm` and shows whether the address was verified, the link expired or the draw already happened. The password reset link opens `/recuperar#token=...` (the fragment stays out of server logs and referrers), where the owner chooses a new password.
 
 The API base URL is read from `PUBLIC_API_URL` (see `frontend/src/lib/config.js`). If it is not defined, the app points to the deployed Render backend, so a local frontend must set it explicitly. Styling is plain CSS; no Tailwind or UI framework is used.
 
@@ -90,10 +90,20 @@ New games record the creator's email in `game.owner_email`. It is the only recov
 
 1. The organizer sends `POST /api/games/{gameId}/password-reset` with `{"email":"..."}` from the Santa panel.
 2. The API always answers `202` with no body, whether the game exists or the address matches. This avoids turning the endpoint into an account enumerator.
-3. Only when the normalized address equals the stored owner email does the API create a random 32-byte token, store its SHA-256 hash (never the token), set a 1-hour expiry and email a link to `{FRONTEND_URL}/recuperar?token=...`. A new request invalidates the previous token, and a 2-minute cooldown prevents mailbox flooding.
+3. Only when the normalized address equals the stored owner email does the API create a random 32-byte token, store its SHA-256 hash (never the token), set a 1-hour expiry and email a link to `{FRONTEND_URL}/recuperar#token=...`. A new request invalidates the previous token, and a 2-minute cooldown prevents mailbox flooding.
 4. The page calls `POST /api/password-reset/confirm` with `{"token":"...","newPassword":"..."}`. A valid token replaces the BCrypt hash and clears the token fields; an invalid or expired token returns `400`.
 
 Anyone who knows the game code can request a reset, but only the owner's inbox receives the link. Legacy games, or games without an owner email, hide the option and cannot be recovered.
+
+### Privacy and data protection
+
+The public page `/privacidad` (ES/EN) explains the data model in plain language. Links appear in the footer and next to the email fields.
+
+- The organizer who creates an exchange is the data controller. The app stores participant names, addresses, optional wishlists, confirmation state and language, plus the game's owner email and the BCrypt hash of its organizer password.
+- The legal basis is the service itself, consent for the confirmation email, and legitimate interest for temporary in-memory IPs used by the rate limiter. There are no analytics, advertising or tracking cookies; only the language preference is stored in a cookie and `localStorage`.
+- Emails are delivered through Brevo, data is stored in Supabase/PostgreSQL, and the backend and frontend run on Render and Vercel. The page names these processors and the rights available under the GDPR, including contacting the AEPD.
+- Unconfirmed participants are deleted by a scheduled job 7 days after their confirmation link expires (`app.retention.unconfirmed-days`). Confirmed data stays until the organizer deletes the game. The schedule only runs while the backend is awake, so cleanup is best-effort on the free Render tier.
+- The page is an informative baseline, not legal advice. A commercial or large-scale deployment should review it with a professional and add a real contact address for the controller.
 
 ### Double opt-in
 
@@ -303,6 +313,8 @@ This starts PostgreSQL and the Spring Boot API on `http://localhost:8080`. The f
 | `RATE_LIMIT_DELETE_GAME` | `5` | Game deletions per minute and IP |
 | `RATE_LIMIT_PASSWORD_RESET` | `5` | Password reset requests per 15 minutes and IP |
 | `RATE_LIMIT_PASSWORD_RESET_CONFIRM` | `10` | Password reset confirmations per minute and IP |
+| `UNCONFIRMED_RETENTION_DAYS` | `7` | Days after the confirmation link expires before an unconfirmed participant is deleted |
+| `RETENTION_CRON` | `0 30 3 * * *` | Cron for the unconfirmed-participant cleanup |
 | `PUBLIC_API_URL` | deployed backend | Frontend API base URL |
 
 Secrets such as `MAIL_FROM` and `BREVO_API_KEY` are read from environment variables and must never be committed. The repository only contains empty defaults.
@@ -325,6 +337,7 @@ Secrets such as `MAIL_FROM` and `BREVO_API_KEY` are read from environment variab
 - Rate limits are stored in memory, so they reset when the backend restarts and are not shared between multiple instances. This is acceptable for the current single-instance deployment; a shared store such as Redis is the natural next step if Render scales out.
 - `GET /api/games` returns only global totals (number of games and participants), with no names, dates, statuses or share codes. It therefore cannot be used to enumerate or draw games.
 - `(game_id, email)` is unique at the database level (`ux_participant_game_email`), so two simultaneous joins cannot create duplicate rows. If the unique index rejects a concurrent insert, the API answers `ALREADY_PENDING` instead of failing with a 500.
+- Unconfirmed participants are cleaned up by a scheduled job, but Render's free tier sleeps. The job runs on the next wake-up after the cron time; confirmed data is only removed when the organizer deletes the game.
 
 ## License
 

@@ -31,7 +31,15 @@
   let submitting = false;
 
   onMount(() => {
-    token = new URLSearchParams(window.location.search).get('token')?.trim() || '';
+    // The reset link uses the fragment (#token=...) so the secret never
+    // reaches server logs. Keep the query fallback for older links.
+    const hash = window.location.hash.startsWith('#')
+      ? window.location.hash.slice(1)
+      : '';
+    const hashToken = new URLSearchParams(hash).get('token')?.trim() || '';
+    const queryToken =
+      new URLSearchParams(window.location.search).get('token')?.trim() || '';
+    token = hashToken || queryToken;
     state = token ? 'form' : 'missing';
   });
 

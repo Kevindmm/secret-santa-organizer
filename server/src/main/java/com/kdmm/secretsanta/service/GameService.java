@@ -575,7 +575,8 @@ public class GameService {
     }
 
     private String resetUrl(String token) {
-        return frontendUrl + "/recuperar?token=" + token;
+        // The fragment never reaches server logs or referrers.
+        return frontendUrl + "/recuperar#token=" + token;
     }
 
     /**

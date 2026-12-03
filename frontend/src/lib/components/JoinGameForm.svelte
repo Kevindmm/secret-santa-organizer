@@ -309,6 +309,7 @@
         </div>
         <p class="field-hint">
           {$translator('join.emailHint')}
+          <a class="privacy-link" href="/privacidad">{$translator('privacy.linkLabel')}</a>
         </p>
       </div>
 

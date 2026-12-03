@@ -378,7 +378,7 @@ class GameServiceTest {
         verify(emailService).sendPasswordReset(
                 eq("Navidad en casa"),
                 eq("owner@example.com"),
-                org.mockito.ArgumentMatchers.startsWith(FRONTEND_URL + "/recuperar?token="),
+                org.mockito.ArgumentMatchers.startsWith(FRONTEND_URL + "/recuperar#token="),
                 anyString());
     }
 

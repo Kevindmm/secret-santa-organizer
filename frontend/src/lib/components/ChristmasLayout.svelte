@@ -90,7 +90,11 @@
     </main>
 
     <footer class="app-footer">
-      <p>{$translator('app.footer')}</p>
+      <p>
+        {$translator('app.footer')}
+        <span aria-hidden="true">·</span>
+        <a href="/privacidad">{$translator('privacy.footerLink')}</a>
+      </p>
     </footer>
   </div>
 </div>
