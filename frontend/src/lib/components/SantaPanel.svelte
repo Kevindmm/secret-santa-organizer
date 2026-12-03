@@ -188,7 +188,7 @@
     recoveryError = null;
   }
 
-  function backToDrawPassword() {
+  function backFromRecovery() {
     if (requestingRecovery) return;
     recoveryOpen = false;
     recoveryError = null;
@@ -271,6 +271,7 @@
           passwordRequired = true;
           drawPasswordOpen = true;
           drawPasswordError = 'santa.errWrongPassword';
+          recoveryOpen = false;
         } else if (response.status === 404) {
           adminError = { key: 'santa.errGameNotFound' };
         } else if (response.status === 400) {
@@ -472,6 +473,10 @@
   /** @param {KeyboardEvent} event */
   function handleKeydown(event) {
     if (event.key !== 'Escape' || !showAdminPanel) return;
+    if (recoveryOpen) {
+      backFromRecovery();
+      return;
+    }
     if (deleteRequest) {
       cancelDelete();
       return;
@@ -837,15 +842,16 @@
       {/if}
     </div>
 
-    {#if deleteRequest}
+    {#if deleteRequest && !recoveryOpen}
       <div class="password-gate" role="presentation" on:click|self={cancelDelete}>
-        <form
+        <div
           class="password-gate-card"
-          on:submit|preventDefault={submitDelete}
+          role="dialog"
+          aria-modal="true"
           aria-labelledby="delete-gate-title"
         >
           <span class="gate-mark" aria-hidden="true">
-            <KeyRound size={22} strokeWidth={2} />
+            <KeyRound size={24} strokeWidth={2} />
           </span>
           <h3 id="delete-gate-title">{$translator('santa.gateTitle')}</h3>
           <p class="gate-copy">
@@ -858,54 +864,62 @@
             {/if}
           </p>
 
-          <div class="field">
-            <label class="field-label" for="deletePassword">{$translator('santa.deletePasswordLabel')}</label>
-            <div class="input-wrap">
-              <KeyRound class="input-icon" size={18} aria-hidden="true" />
-              <input
-                id="deletePassword"
-                class="input"
-                type="password"
-                bind:value={deletePassword}
-                on:input={() => (deletePasswordError = null)}
-                maxlength="128"
-                autocomplete="current-password"
-                disabled={validatingDelete}
-                use:focusOnMount
-              />
-            </div>
-            <p class="field-hint">
-              {$translator('santa.deletePasswordHint')}
-            </p>
-            {#if deletePasswordError}
-              <p class="inline-error" role="alert">{$translator(deletePasswordError)}</p>
-            {/if}
-          </div>
-
-          <div class="confirm-actions">
-            <button
-              type="button"
-              class="btn btn-secondary"
-              on:click={cancelDelete}
-              disabled={validatingDelete}
-            >
-              {$translator('santa.cancel')}
-            </button>
-            <button type="submit" class="delete-confirm-btn" disabled={validatingDelete}>
-              {#if validatingDelete}
-                <span class="mini-spinner" aria-hidden="true"></span>
-                {$translator('santa.eliminating')}
-              {:else}
-                <Trash2 size={15} aria-hidden="true" />
-                {$translator('santa.delete')}
+          <form on:submit|preventDefault={submitDelete}>
+            <div class="field">
+              <label class="field-label" for="deletePassword">{$translator('santa.deletePasswordLabel')}</label>
+              <div class="input-wrap">
+                <KeyRound class="input-icon" size={18} aria-hidden="true" />
+                <input
+                  id="deletePassword"
+                  class="input"
+                  type="password"
+                  bind:value={deletePassword}
+                  on:input={() => (deletePasswordError = null)}
+                  maxlength="128"
+                  autocomplete="current-password"
+                  disabled={validatingDelete}
+                  use:focusOnMount
+                />
+              </div>
+              <p class="field-hint">
+                {$translator('santa.deletePasswordHint')}
+              </p>
+              {#if deletePasswordError}
+                <p class="inline-error" role="alert">{$translator(deletePasswordError)}</p>
               {/if}
-            </button>
-          </div>
-        </form>
+            </div>
+
+            {#if recoveryAvailable}
+              <button type="button" class="gate-link" on:click={openRecovery}>
+                {$translator('santa.forgotPassword')}
+              </button>
+            {/if}
+
+            <div class="confirm-actions">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                on:click={cancelDelete}
+                disabled={validatingDelete}
+              >
+                {$translator('santa.cancel')}
+              </button>
+              <button type="submit" class="delete-confirm-btn" disabled={validatingDelete}>
+                {#if validatingDelete}
+                  <span class="mini-spinner" aria-hidden="true"></span>
+                  {$translator('santa.eliminating')}
+                {:else}
+                  <Trash2 size={15} aria-hidden="true" />
+                  {$translator('santa.delete')}
+                {/if}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     {/if}
 
-    {#if drawPasswordOpen}
+    {#if drawPasswordOpen && !recoveryOpen}
       <div class="password-gate" role="presentation" on:click|self={cancelDrawPassword}>
         <div
           class="password-gate-card"
@@ -914,125 +928,135 @@
           aria-labelledby="draw-gate-title"
         >
           <span class="gate-mark" aria-hidden="true">
-            <KeyRound size={22} strokeWidth={2} />
+            <KeyRound size={24} strokeWidth={2} />
           </span>
 
-          {#if recoveryOpen}
-            <h3 id="draw-gate-title">{$translator('santa.recoveryTitle')}</h3>
-            {#if recoverySent}
-              <p class="gate-copy">{$translator('santa.recoverySent')}</p>
-              <div class="confirm-actions">
-                <button type="button" class="btn btn-secondary" on:click={backToDrawPassword}>
-                  {$translator('santa.backToDraw')}
-                </button>
+          <h3 id="draw-gate-title">{$translator('santa.drawPasswordTitle')}</h3>
+          <p class="gate-copy">{$translator('santa.drawPasswordCopy')}</p>
+          <form on:submit|preventDefault={() => assignSecretSantas(drawPassword)}>
+            <div class="field">
+              <label class="field-label" for="drawPassword">
+                {$translator('santa.deletePasswordLabel')}
+              </label>
+              <div class="input-wrap">
+                <KeyRound class="input-icon" size={18} aria-hidden="true" />
+                <input
+                  id="drawPassword"
+                  class="input"
+                  type="password"
+                  bind:value={drawPassword}
+                  on:input={() => (drawPasswordError = null)}
+                  maxlength="128"
+                  autocomplete="current-password"
+                  disabled={adminLoading}
+                  aria-label={$translator('santa.drawPasswordAria')}
+                  use:focusOnMount
+                />
               </div>
-            {:else}
-              <p class="gate-copy">{$translator('santa.recoveryCopy')}</p>
-              <form on:submit|preventDefault={requestPasswordReset}>
-                <div class="field">
-                  <label class="field-label" for="recoveryEmail">
-                    {$translator('santa.recoveryEmailLabel')}
-                  </label>
-                  <div class="input-wrap">
-                    <Mail class="input-icon" size={18} aria-hidden="true" />
-                    <input
-                      id="recoveryEmail"
-                      class="input"
-                      type="email"
-                      bind:value={recoveryEmail}
-                      on:input={() => (recoveryError = null)}
-                      placeholder={$translator('santa.recoveryEmailPlaceholder')}
-                      required
-                      maxlength="255"
-                      autocomplete="email"
-                      disabled={requestingRecovery}
-                      use:focusOnMount
-                    />
-                  </div>
-                  {#if recoveryError}
-                    <p class="inline-error" role="alert">{$translator(recoveryError)}</p>
-                  {/if}
-                </div>
+              {#if drawPasswordError}
+                <p class="inline-error" role="alert">{$translator(drawPasswordError)}</p>
+              {/if}
+            </div>
 
-                <div class="confirm-actions">
-                  <button
-                    type="button"
-                    class="btn btn-secondary"
-                    on:click={backToDrawPassword}
-                    disabled={requestingRecovery}
-                  >
-                    {$translator('santa.backToDraw')}
-                  </button>
-                  <button
-                    type="submit"
-                    class="btn btn-primary"
-                    disabled={requestingRecovery || !recoveryEmail.trim()}
-                  >
-                    {#if requestingRecovery}
-                      <span class="spinner" aria-hidden="true"></span>
-                      <span>{$translator('santa.recoverySending')}</span>
-                    {:else}
-                      <Mail size={16} aria-hidden="true" />
-                      <span>{$translator('santa.recoverySubmit')}</span>
-                    {/if}
-                  </button>
-                </div>
-              </form>
+            {#if recoveryAvailable}
+              <button type="button" class="gate-link" on:click={openRecovery}>
+                {$translator('santa.forgotPassword')}
+              </button>
             {/if}
+
+            <div class="confirm-actions">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                on:click={cancelDrawPassword}
+                disabled={adminLoading}
+              >
+                {$translator('santa.cancel')}
+              </button>
+              <button type="submit" class="btn btn-primary" disabled={adminLoading || !drawPassword}>
+                {#if adminLoading}
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span>{$translator('santa.drawing')}</span>
+                {:else}
+                  <Shuffle size={17} aria-hidden="true" />
+                  <span>{$translator('santa.draw')}</span>
+                {/if}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    {/if}
+
+    {#if recoveryOpen}
+      <div class="password-gate recovery-gate" role="presentation" on:click|self={backFromRecovery}>
+        <div
+          class="password-gate-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="recovery-gate-title"
+        >
+          <span class="gate-mark" aria-hidden="true">
+            <Mail size={24} strokeWidth={2} />
+          </span>
+
+          <h3 id="recovery-gate-title">{$translator('santa.recoveryTitle')}</h3>
+
+          {#if recoverySent}
+            <p class="gate-copy">{$translator('santa.recoverySent')}</p>
+            <div class="confirm-actions single-action">
+              <button type="button" class="btn btn-secondary" on:click={backFromRecovery}>
+                {$translator('santa.backToDraw')}
+              </button>
+            </div>
           {:else}
-            <h3 id="draw-gate-title">{$translator('santa.drawPasswordTitle')}</h3>
-            <p class="gate-copy">{$translator('santa.drawPasswordCopy')}</p>
-            <form on:submit|preventDefault={() => assignSecretSantas(drawPassword)}>
+            <p class="gate-copy">{$translator('santa.recoveryCopy')}</p>
+            <form on:submit|preventDefault={requestPasswordReset}>
               <div class="field">
-                <label class="field-label" for="drawPassword">
-                  {$translator('santa.deletePasswordLabel')}
+                <label class="field-label" for="recoveryEmail">
+                  {$translator('santa.recoveryEmailLabel')}
                 </label>
                 <div class="input-wrap">
-                  <KeyRound class="input-icon" size={18} aria-hidden="true" />
+                  <Mail class="input-icon" size={18} aria-hidden="true" />
                   <input
-                    id="drawPassword"
+                    id="recoveryEmail"
                     class="input"
-                    type="password"
-                    bind:value={drawPassword}
-                    on:input={() => (drawPasswordError = null)}
-                    maxlength="128"
-                    autocomplete="current-password"
-                    disabled={adminLoading}
-                    aria-label={$translator('santa.drawPasswordAria')}
+                    type="email"
+                    bind:value={recoveryEmail}
+                    on:input={() => (recoveryError = null)}
+                    placeholder={$translator('santa.recoveryEmailPlaceholder')}
+                    required
+                    maxlength="255"
+                    autocomplete="email"
+                    disabled={requestingRecovery}
                     use:focusOnMount
                   />
                 </div>
-                {#if drawPasswordError}
-                  <p class="inline-error" role="alert">{$translator(drawPasswordError)}</p>
+                {#if recoveryError}
+                  <p class="inline-error" role="alert">{$translator(recoveryError)}</p>
                 {/if}
               </div>
-
-              {#if recoveryAvailable}
-                <button type="button" class="gate-link" on:click={openRecovery}>
-                  {$translator('santa.forgotPassword')}
-                </button>
-              {/if}
 
               <div class="confirm-actions">
                 <button
                   type="button"
                   class="btn btn-secondary"
-                  on:click={cancelDrawPassword}
-                  disabled={adminLoading}
+                  on:click={backFromRecovery}
+                  disabled={requestingRecovery}
                 >
-                  {$translator('santa.cancel')}
+                  {$translator('santa.backToDraw')}
                 </button>
                 <button
                   type="submit"
                   class="btn btn-primary"
-                  disabled={adminLoading || !drawPassword}
+                  disabled={requestingRecovery || !recoveryEmail.trim()}
                 >
-                  {#if adminLoading}
+                  {#if requestingRecovery}
                     <span class="spinner" aria-hidden="true"></span>
-                    <span>{$translator('santa.drawing')}</span>
+                    <span>{$translator('santa.recoverySending')}</span>
                   {:else}
-                    <Shuffle size={17} aria-hidden="true" />
-                    <span>{$translator('santa.draw')}</span>
+                    <Mail size={16} aria-hidden="true" />
+                    <span>{$translator('santa.recoverySubmit')}</span>
                   {/if}
                 </button>
               </div>
@@ -1458,13 +1482,18 @@
   .confirm-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.55rem;
+    gap: 0.65rem;
+    margin-top: 1.2rem;
+  }
+
+  .confirm-actions.single-action {
+    grid-template-columns: 1fr;
   }
 
   .confirm-actions .btn {
-    min-height: 46px;
+    min-height: 50px;
     padding-inline: 0.5rem;
-    font-size: 0.8rem;
+    font-size: 0.88rem;
   }
 
   /* Contraseña para borrar ---------------------------------- */
@@ -1475,7 +1504,7 @@
     z-index: 1100;
     display: grid;
     place-items: center;
-    padding: 1rem;
+    padding: 1.25rem;
     background: rgba(3, 9, 6, 0.78);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
@@ -1484,54 +1513,68 @@
 
   .password-gate-card {
     width: 100%;
-    max-width: 390px;
-    padding: 1.25rem;
+    max-width: 480px;
+    padding: 1.75rem 1.75rem 1.55rem;
     background: linear-gradient(180deg, #15382a 0%, #0a1c13 100%);
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     box-shadow: 0 26px 70px rgba(0, 0, 0, 0.6);
     animation: pop-in 0.22s var(--ease-out) both;
+  }
+
+  .recovery-gate {
+    z-index: 1200;
   }
 
   .gate-mark {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
-    margin-bottom: 0.75rem;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 1.05rem;
     color: var(--gold);
     background: var(--gold-soft);
     border: 1px solid rgba(233, 203, 123, 0.28);
-    border-radius: 14px;
+    border-radius: 16px;
   }
 
   .password-gate-card h3 {
-    margin: 0 0 0.35rem;
+    margin: 0 0 0.5rem;
     color: var(--text);
-    font-size: 1.12rem;
+    font-size: 1.38rem;
     font-weight: 750;
     letter-spacing: -0.02em;
   }
 
   .gate-copy {
-    margin: 0 0 0.9rem;
+    margin: 0 0 1.2rem;
     color: var(--muted);
-    font-size: 0.8rem;
-    line-height: 1.5;
+    font-size: 0.9rem;
+    line-height: 1.55;
   }
 
   .gate-link {
     display: inline-block;
-    margin: 0 0 0.9rem;
+    margin: 0.7rem 0 0;
     padding: 0;
     color: var(--gold);
     background: none;
     border: 0;
     font: inherit;
-    font-size: 0.78rem;
+    font-size: 0.85rem;
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;
+  }
+
+  @media (max-width: 420px) {
+    .password-gate {
+      padding: 1rem;
+    }
+
+    .password-gate-card {
+      padding: 1.4rem 1.25rem 1.3rem;
+    }
   }
 
   .delete-confirm-btn {
@@ -1539,13 +1582,13 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    min-height: 46px;
+    min-height: 50px;
     padding: 0.55rem 0.8rem;
     color: #ffe0dc;
     background: rgba(240, 122, 116, 0.16);
     border: 1px solid rgba(240, 122, 116, 0.34);
     border-radius: var(--radius-md);
-    font-size: 0.82rem;
+    font-size: 0.88rem;
     font-weight: 700;
   }
 

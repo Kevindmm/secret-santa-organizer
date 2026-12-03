@@ -72,13 +72,13 @@ npm run dev
 - SSR locale flow must stay in sync: `hooks.server.js` reads the `locale` cookie or `Accept-Language`, `+layout.server.js` passes `data.locale`, `+layout.svelte` calls `initLocale`, and `app.html` contains the `<html lang="%lang%">` placeholder replaced by the hook.
 - The choice persists in the `locale` cookie and `localStorage`; the header `LanguageToggle` switches instantly through a module `$state`.
 - UI copy is EN/ES. Use `apiFetch` from `$lib/api` for every API request so the selected locale is sent as `Accept-Language`; do not call `fetch` directly. Backend errors and validation follow that header (Spanish default). Confirmation and assignment emails follow the language stored with each participant at join time (Spanish for legacy rows); password reset emails follow the reset request language. The UI still maps known failures to translated generic messages (for example join `409`) instead of displaying server text.
-- The create form collects the organizer password and owner email. Password recovery is requested from the Santa panel and completed at `frontend/src/routes/recuperar/+page.svelte`; the option only appears when the participants response reports `recoveryAvailable`.
+- The create form collects the organizer password and owner email. Password recovery is requested from the Santa panel and completed at `frontend/src/routes/recuperar/+page.svelte`; the `He olvidado la contraseña` link appears in every organizer-password gate (draw, delete participant, delete game) whenever the participants response reports `recoveryAvailable`.
 - `/privacidad` is a plain route with the ES/EN privacy notice (controller, data, legal basis, retention, processors, rights, security). Footer links to it; the create and join email fields link to it. Keep the retention copy in sync with `app.retention.unconfirmed-days` and the `ParticipantRetentionService` job. It is an informative baseline, not legal advice, and should be reviewed before commercial use.
 - API base URL comes from `PUBLIC_API_URL` via `$env/dynamic/public`. Styling is plain CSS and mobile-first; do not add a UI framework.
 
 ## Product rules
 
 - Default tab is join (`Unirme`), then create exchange.
-- The Santa panel opens from the header with only the game code, lists masked participants and their status, refreshes on focus, and runs the draw after the organizer password is entered. When the game has an owner email, the same gate offers `He olvidado la contraseña`; the reset link goes to the owner's inbox.
-- Deletions open a separate password gate and always require typing the password; it is not prefilled or remembered.
+- The Santa panel opens from the header with only the game code, lists masked participants and their status, refreshes on focus, and runs the draw after the organizer password is entered. When the game has an owner email, every password gate (draw, delete participant, delete game) offers `He olvidado la contraseña`; the reset link goes to the owner's inbox.
+- Deletions open a separate password gate and always require typing the password; it is not prefilled or remembered. The gate is a roomy overlay, not a new page, so the panel stays a single page.
 - Legacy games without a password hash draw directly and hide password recovery.
