@@ -1,13 +1,24 @@
 <!-- frontend/src/routes/+page.svelte -->
 <script>
+  import { onMount } from 'svelte';
   import { Mail, Shuffle, Sparkles, Users } from 'lucide-svelte';
   import ChristmasLayout from '$lib/components/ChristmasLayout.svelte';
   import TabNavigation from '$lib/components/TabNavigation.svelte';
   import CreateGameForm from '$lib/components/CreateGameForm.svelte';
   import JoinGameForm from '$lib/components/JoinGameForm.svelte';
+  import { readGameCodeFromHash } from '$lib/invite.js';
   import { t } from '$lib/i18n/index.svelte.js';
 
   let activeTab = 'join';
+  let joinCode = '';
+
+  onMount(() => {
+    const code = readGameCodeFromHash(window.location.hash);
+    if (code) {
+      joinCode = code;
+      activeTab = 'join';
+    }
+  });
 
   /** @param {CustomEvent<{ tab: string }>} event */
   function handleTabChange(event) {
@@ -45,7 +56,7 @@
       {#if activeTab === 'create'}
         <CreateGameForm />
       {:else}
-        <JoinGameForm />
+        <JoinGameForm initialCode={joinCode} />
       {/if}
     </div>
   </section>

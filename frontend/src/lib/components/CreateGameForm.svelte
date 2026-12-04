@@ -16,6 +16,8 @@
     Wallet
   } from 'lucide-svelte';
   import { apiFetch } from '$lib/api';
+  import InviteShare from '$lib/components/InviteShare.svelte';
+  import { copyText } from '$lib/invite.js';
   import { getLocale, translator } from '$lib/i18n/index.svelte.js';
 
   let gameName = '';
@@ -112,24 +114,11 @@
     }
   }
 
-  async function copyJoinLink() {
+  async function copyGameCode() {
     if (!successData?.gameId) return;
 
-    const gameCode = successData.gameId;
-
-    try {
-      await navigator.clipboard.writeText(gameCode);
-    } catch {
-      const textArea = document.createElement('textarea');
-      textArea.value = gameCode;
-      textArea.setAttribute('readonly', '');
-      textArea.style.position = 'fixed';
-      textArea.style.opacity = '0';
-      document.body.appendChild(textArea);
-      textArea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textArea);
-    }
+    const didCopy = await copyText(successData.gameId);
+    if (!didCopy) return;
 
     copied = true;
     clearTimeout(copyTimer);
@@ -171,7 +160,7 @@
           type="button"
           class="btn btn-secondary copy-btn"
           class:is-copied={copied}
-          on:click={copyJoinLink}
+          on:click={copyGameCode}
         >
           {#if copied}
             <Check size={17} aria-hidden="true" />
@@ -182,6 +171,8 @@
           {/if}
         </button>
       </div>
+
+      <InviteShare code={successData.gameId} gameName={gameName} />
 
       <ul class="detail-list">
         <li>

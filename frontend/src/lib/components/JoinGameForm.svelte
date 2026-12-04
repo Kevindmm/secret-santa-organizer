@@ -1,5 +1,6 @@
 <!-- frontend/src/lib/components/JoinGameForm.svelte -->
 <script>
+  import { tick } from 'svelte';
   import {
     AlertCircle,
     ArrowRight,
@@ -14,6 +15,9 @@
   } from 'lucide-svelte';
   import { apiFetch } from '$lib/api';
   import { translator } from '$lib/i18n/index.svelte.js';
+
+  /** Game code prefilled from an invitation link (`#codigo=...`). */
+  export let initialCode = '';
 
   // State
   let gameCode = '';
@@ -32,6 +36,24 @@
 
   // Auto-uppercase game code
   $: formattedGameCode = gameCode.toUpperCase();
+
+  /** @type {HTMLInputElement | null} */
+  let nameInput = null;
+  let appliedInitialCode = '';
+
+  // An invite link carries the code in the URL hash. Prefill it once and move
+  // the focus to the name field so the invitee only has to add their details.
+  $: if (initialCode && initialCode !== appliedInitialCode) {
+    appliedInitialCode = initialCode;
+    applyInitialCode(initialCode);
+  }
+
+  /** @param {string} code */
+  async function applyInitialCode(code) {
+    gameCode = code;
+    await tick();
+    nameInput?.focus();
+  }
 
   // API call to join game
   async function joinGame() {
@@ -257,7 +279,7 @@
             bind:value={gameCode}
             placeholder={$translator('join.gameCodePlaceholder')}
             required
-            maxlength="10"
+            maxlength="8"
             autocomplete="off"
             autocapitalize="characters"
             spellcheck="false"
@@ -282,6 +304,7 @@
             class="input"
             type="text"
             bind:value={participantName}
+            bind:this={nameInput}
             placeholder={$translator('join.namePlaceholder')}
             required
             maxlength="50"

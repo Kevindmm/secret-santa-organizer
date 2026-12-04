@@ -17,6 +17,7 @@
     X
   } from 'lucide-svelte';
   import { apiFetch } from '$lib/api';
+  import InviteShare from '$lib/components/InviteShare.svelte';
   import { translator } from '$lib/i18n/index.svelte.js';
 
   const dispatch = createEventDispatcher();
@@ -801,6 +802,10 @@
                 </div>
               {/if}
             </section>
+          {/if}
+
+          {#if normalizedAdminCode.length === GAME_CODE_LENGTH}
+            <InviteShare code={normalizedAdminCode} />
           {/if}
 
           <div class="requirements">
