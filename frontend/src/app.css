@@ -303,6 +303,108 @@ h3 {
   text-transform: uppercase;
 }
 
+/* Papel: formularios y cartas de resultado. */
+.paper {
+  color-scheme: light;
+  color: var(--ink-900);
+  background: linear-gradient(180deg, #fffaf0 0%, var(--cream-200) 100%);
+  border: 1px solid rgba(16, 24, 32, 0.18);
+  box-shadow: var(--shadow-paper);
+}
+
+.paper .eyebrow {
+  color: var(--amber-700);
+}
+
+.paper .field-label {
+  color: var(--ink-900);
+}
+
+.paper .field-hint {
+  color: rgba(16, 24, 32, 0.68);
+}
+
+.paper .privacy-link {
+  color: var(--cranberry-700);
+}
+
+.paper .privacy-link:hover {
+  color: var(--cranberry-600);
+}
+
+.paper .input {
+  color: var(--ink-900);
+  background: rgba(255, 253, 247, 0.9);
+  border-color: var(--field-border);
+}
+
+.paper .input::placeholder {
+  color: rgba(16, 24, 32, 0.5);
+}
+
+.paper .input:hover:not(:disabled) {
+  border-color: rgba(16, 24, 32, 0.72);
+}
+
+.paper .input:focus {
+  outline-color: var(--focus-on-paper);
+  background: #fffdf8;
+  border-color: var(--ink-900);
+}
+
+.paper .input-icon {
+  color: rgba(16, 24, 32, 0.58);
+}
+
+.paper input[type="date"].input {
+  color-scheme: light;
+}
+
+.paper .alert-error {
+  color: #7a1018;
+  background: rgba(179, 32, 46, 0.1);
+  border-color: rgba(179, 32, 46, 0.35);
+}
+
+.paper .chip {
+  color: var(--ink-900);
+  background: rgba(16, 24, 32, 0.05);
+  border-color: rgba(16, 24, 32, 0.16);
+}
+
+.paper .chip-gold {
+  color: var(--amber-700);
+  background: rgba(242, 193, 78, 0.24);
+  border-color: rgba(138, 90, 0, 0.28);
+}
+
+/* Pliegue de sobre: dos diagonales finas, nunca más de 24 px. */
+.envelope {
+  position: relative;
+}
+
+.envelope::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 18px;
+  background:
+    linear-gradient(135deg, transparent 49.3%, rgba(16, 24, 32, 0.16) 50%, transparent 50.7%)
+      left top / 50% 100% no-repeat,
+    linear-gradient(225deg, transparent 49.3%, rgba(16, 24, 32, 0.16) 50%, transparent 50.7%)
+      right top / 50% 100% no-repeat;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  content: '';
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .envelope::before {
+    height: 22px;
+  }
+}
+
 /* Buttons -------------------------------------------------- */
 
 .btn {

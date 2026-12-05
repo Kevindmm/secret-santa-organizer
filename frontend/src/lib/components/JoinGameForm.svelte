@@ -4,8 +4,8 @@
   import {
     AlertCircle,
     ArrowRight,
-    Gift,
     KeyRound,
+    Link2,
     Mail,
     MailCheck,
     RefreshCw,
@@ -132,7 +132,7 @@
   }
 </script>
 
-<div class="join-game-form glass-card">
+<div class="join-game-form paper envelope">
   {#if outcome}
     <div class="success-card pop-in" role="status">
       <div class="success-hero">
@@ -233,7 +233,7 @@
               {$translator('join.resend')}
             {/if}
           </button>
-          <button type="button" class="btn btn-secondary btn-block" on:click={joinAnother}>
+          <button type="button" class="btn btn-secondary btn-block secondary-btn" on:click={joinAnother}>
             <UserPlus size={17} aria-hidden="true" />
             {$translator('join.tryAnotherEmail')}
           </button>
@@ -252,7 +252,7 @@
   {:else}
     <div class="form-header">
       <span class="form-icon" aria-hidden="true">
-        <Gift size={21} strokeWidth={1.8} />
+        <Link2 size={21} strokeWidth={1.8} />
       </span>
       <div>
         <h2>{$translator('join.headerTitle')}</h2>
@@ -382,7 +382,7 @@
 
 <style>
   .join-game-form {
-    padding: 1.15rem;
+    padding: 1.5rem 1.15rem 1.15rem;
   }
 
   .form-header {
@@ -398,22 +398,23 @@
     place-items: center;
     width: 44px;
     height: 44px;
-    color: var(--gold);
-    background: var(--gold-soft);
-    border: 1px solid rgba(233, 203, 123, 0.22);
-    border-radius: 14px;
+    color: var(--cranberry-700);
+    background: rgba(179, 32, 46, 0.08);
+    border: 1px solid rgba(179, 32, 46, 0.18);
+    border-radius: 12px;
   }
 
   .form-header h2 {
     margin: 0 0 0.15rem;
-    font-size: 1.24rem;
-    font-weight: 700;
-    letter-spacing: -0.025em;
+    color: var(--ink-900);
+    font-size: 1.3rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
   .form-header p {
     margin: 0;
-    color: var(--muted);
+    color: rgba(16, 24, 32, 0.68);
     font-size: 0.82rem;
     line-height: 1.4;
   }
@@ -435,7 +436,7 @@
   }
 
   .code-hint strong {
-    color: var(--gold);
+    color: var(--amber-700);
     letter-spacing: 0.08em;
   }
 
@@ -444,10 +445,10 @@
     align-items: center;
     min-height: 26px;
     padding: 0.12rem 0.55rem;
-    color: var(--text-soft);
-    background: rgba(255, 255, 255, 0.055);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 999px;
+    color: rgba(16, 24, 32, 0.72);
+    background: rgba(16, 24, 32, 0.05);
+    border: 1px solid rgba(16, 24, 32, 0.16);
+    border-radius: var(--r-pill);
     font-size: 0.66rem;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -463,7 +464,7 @@
 
   .char-count {
     flex: none;
-    color: var(--muted);
+    color: rgba(16, 24, 32, 0.62);
     font-size: 0.7rem;
     font-variant-numeric: tabular-nums;
   }
@@ -476,7 +477,7 @@
 
   .form-note {
     margin: -0.35rem 0 0;
-    color: var(--muted);
+    color: rgba(16, 24, 32, 0.62);
     font-size: 0.76rem;
     text-align: center;
   }
@@ -497,47 +498,44 @@
     width: 62px;
     height: 62px;
     margin: 0 auto 0.9rem;
-    color: #bdf6da;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.22), transparent 55%),
-      linear-gradient(145deg, rgba(102, 199, 154, 0.3), rgba(45, 122, 85, 0.18));
-    border: 1px solid rgba(102, 199, 154, 0.35);
-    border-radius: 22px;
-    box-shadow: 0 16px 36px -18px rgba(102, 199, 154, 0.65);
+    color: var(--cream-100);
+    background: linear-gradient(145deg, var(--pine-500), var(--pine-700));
+    border: 1px dashed rgba(255, 246, 232, 0.55);
+    border-radius: 50%;
+    box-shadow: 0 16px 36px -18px rgba(31, 90, 70, 0.65);
   }
 
   .success-mark.warning {
-    color: #ffd7a3;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.18), transparent 55%),
-      linear-gradient(145deg, rgba(233, 203, 123, 0.28), rgba(150, 96, 40, 0.18));
-    border-color: rgba(233, 203, 123, 0.4);
-    box-shadow: 0 16px 36px -18px rgba(233, 203, 123, 0.5);
+    color: var(--cream-100);
+    background: linear-gradient(145deg, #b8862a, var(--amber-700));
+    border-color: rgba(138, 90, 0, 0.45);
+    box-shadow: 0 16px 36px -18px rgba(138, 90, 0, 0.5);
   }
 
   .warning-text {
-    color: var(--gold);
+    color: var(--amber-700);
   }
 
   .success-lede strong {
-    color: var(--text);
+    color: var(--ink-900);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
 
   .success-hero h2 {
     margin: 0.35rem 0 0.5rem;
-    font-size: clamp(1.35rem, 5.5vw, 1.7rem);
-    font-weight: 750;
+    color: var(--ink-900);
+    font-size: clamp(1.4rem, 5.5vw, 1.8rem);
+    font-weight: 600;
     line-height: 1.15;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
 
   .success-lede {
     max-width: 40ch;
     margin: 0 auto;
-    color: var(--text-soft);
+    color: rgba(16, 24, 32, 0.72);
     font-size: 0.86rem;
     line-height: 1.5;
   }
@@ -551,7 +549,7 @@
   }
 
   .pill-row .chip :global(svg) {
-    color: var(--gold);
+    color: var(--amber-700);
   }
 
   .name-chip {
@@ -567,9 +565,9 @@
   .info-card {
     padding: 1rem;
     margin: 1.25rem 0;
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.075);
-    border-radius: var(--radius-lg);
+    background: rgba(255, 255, 255, 0.4);
+    border: 1px solid rgba(16, 24, 32, 0.12);
+    border-radius: var(--r-md);
     text-align: left;
   }
 
@@ -578,13 +576,13 @@
     align-items: center;
     gap: 0.45rem;
     margin: 0 0 0.8rem;
-    color: var(--text);
+    color: var(--ink-900);
     font-size: 0.9rem;
     font-weight: 650;
   }
 
   .info-card h3 :global(svg) {
-    color: var(--gold);
+    color: var(--amber-700);
   }
 
   .info-card ol {
@@ -599,7 +597,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.6rem;
-    color: var(--text-soft);
+    color: rgba(16, 24, 32, 0.74);
     font-size: 0.81rem;
     line-height: 1.45;
   }
@@ -610,25 +608,25 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    color: var(--gold);
-    background: var(--gold-soft);
+    color: var(--amber-700);
+    background: rgba(242, 193, 78, 0.24);
     border-radius: 50%;
     font-size: 0.68rem;
     font-weight: 700;
   }
 
   .warning-card {
-    background: rgba(233, 203, 123, 0.07);
-    border-color: rgba(233, 203, 123, 0.22);
+    background: rgba(242, 193, 78, 0.16);
+    border-color: rgba(138, 90, 0, 0.24);
   }
 
   .warning-card h3 :global(svg) {
-    color: var(--gold);
+    color: var(--amber-700);
   }
 
   .warning-copy {
     margin: 0;
-    color: var(--text-soft);
+    color: rgba(16, 24, 32, 0.74);
     font-size: 0.81rem;
     line-height: 1.5;
   }
@@ -644,17 +642,17 @@
     gap: 0.7rem;
     padding: 0.85rem 0.9rem;
     margin-bottom: 1.1rem;
-    color: var(--text-soft);
-    background: rgba(233, 203, 123, 0.075);
-    border: 1px solid rgba(233, 203, 123, 0.18);
-    border-radius: 16px;
+    color: var(--ink-900);
+    background: rgba(242, 193, 78, 0.18);
+    border: 1px solid rgba(138, 90, 0, 0.22);
+    border-radius: var(--r-md);
     text-align: left;
   }
 
   .next-step > :global(svg) {
     flex: none;
     margin-top: 0.15rem;
-    color: var(--gold);
+    color: var(--amber-700);
   }
 
   .next-step p {
@@ -666,7 +664,7 @@
   .next-step strong {
     display: block;
     margin-bottom: 0.1rem;
-    color: var(--gold);
+    color: var(--amber-700);
     font-size: 0.68rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -674,11 +672,21 @@
 
   .secondary-btn {
     min-height: 50px;
+    color: var(--ink-900);
+    background: transparent;
+    border-color: var(--field-border);
+  }
+
+  @media (hover: hover) {
+    .secondary-btn:hover:not(:disabled) {
+      background: rgba(16, 24, 32, 0.06);
+      border-color: rgba(16, 24, 32, 0.5);
+    }
   }
 
   @media (min-width: 640px) {
     .join-game-form {
-      padding: 1.6rem;
+      padding: 1.9rem 1.6rem 1.6rem;
     }
 
     .form-body {

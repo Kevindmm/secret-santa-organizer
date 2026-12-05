@@ -103,9 +103,9 @@
     gap: 0.7rem;
     padding: 0.85rem;
     text-align: left;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.4);
+    border: 1px solid rgba(16, 24, 32, 0.14);
+    border-radius: var(--r-md);
   }
 
   .share-head {
@@ -120,14 +120,15 @@
     place-items: center;
     width: 34px;
     height: 34px;
-    color: var(--gold);
-    background: var(--gold-soft);
-    border: 1px solid rgba(233, 203, 123, 0.2);
-    border-radius: 11px;
+    color: var(--cranberry-700);
+    background: rgba(179, 32, 46, 0.08);
+    border: 1px solid rgba(179, 32, 46, 0.18);
+    border-radius: var(--r-sm);
   }
 
   .share-head strong {
     display: block;
+    color: var(--ink-900);
     font-size: 0.9rem;
     font-weight: 650;
     letter-spacing: -0.01em;
@@ -135,7 +136,7 @@
 
   .share-head p {
     margin: 0.15rem 0 0;
-    color: var(--muted);
+    color: rgba(16, 24, 32, 0.68);
     font-size: 0.78rem;
     line-height: 1.4;
   }
@@ -152,28 +153,32 @@
   }
 
   .whatsapp-btn {
-    color: #eafff2;
-    background: linear-gradient(135deg, #25d366 0%, #128c4a 100%);
-    border-color: transparent;
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.22) inset,
-      0 12px 26px -16px rgba(37, 211, 102, 0.9);
+    color: var(--cream-100);
+    background: linear-gradient(180deg, var(--pine-500), var(--pine-700));
+    border-color: rgba(31, 90, 70, 0.4);
+    box-shadow: 0 12px 26px -16px rgba(31, 90, 70, 0.7);
+  }
+
+  .copy-link-btn {
+    color: var(--ink-900);
+    background: transparent;
+    border-color: var(--field-border);
   }
 
   .copy-link-btn.is-copied {
-    color: #bdf6da;
-    background: rgba(102, 199, 154, 0.14);
-    border-color: rgba(102, 199, 154, 0.32);
+    color: var(--pine-700);
+    background: rgba(47, 122, 94, 0.12);
+    border-color: rgba(31, 90, 70, 0.34);
   }
 
   @media (hover: hover) {
     .whatsapp-btn:hover:not(:disabled) {
-      background: linear-gradient(135deg, #2ee276 0%, #159c53 100%);
+      background: linear-gradient(180deg, var(--pine-500), #174936);
       transform: translateY(-1px);
     }
 
     .copy-link-btn:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.11);
+      background: rgba(16, 24, 32, 0.06);
     }
   }
 

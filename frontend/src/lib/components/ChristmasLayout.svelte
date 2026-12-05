@@ -181,7 +181,7 @@
     padding-right: max(1rem, env(safe-area-inset-right));
     padding-bottom: 0.55rem;
     padding-left: max(1rem, env(safe-area-inset-left));
-    background: rgba(14, 27, 43, 0.94);
+    background: linear-gradient(180deg, var(--night-900) 0%, var(--night-900) 78%, rgba(14, 27, 43, 0.97) 100%);
     border-bottom: 1px solid var(--line);
   }
 
