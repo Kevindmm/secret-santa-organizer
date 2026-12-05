@@ -8,6 +8,7 @@
   import LanguageToggle from './LanguageToggle.svelte';
 
   export let title = undefined;
+  export let wide = false;
 
   /**
    * @typedef {{ id: number, left: number, top: number, size: number, duration: number, delay: number, opacity: number, drift: number, type: string }} Snowflake
@@ -87,7 +88,7 @@
       </div>
     </header>
 
-    <main class="app-main">
+    <main class="app-main" class:wide>
       <slot />
     </main>
 
@@ -254,6 +255,10 @@
     padding: 1.25rem max(1rem, env(safe-area-inset-left)) 2.5rem max(1rem, env(safe-area-inset-right));
   }
 
+  .app-main.wide {
+    max-width: 1200px;
+  }
+
   .app-footer {
     width: 100%;
     max-width: 1200px;
@@ -317,6 +322,28 @@
 
     .brand-title {
       font-size: 1.02rem;
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .app-main.wide {
+      padding: 3rem 3rem 4rem;
+    }
+  }
+
+  /* A 360 px la marca completa cabe si se compacta unos píxeles. */
+  @media (max-width: 380px) {
+    .brand {
+      gap: 0.35rem;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+    }
+
+    .brand-title {
+      font-size: 0.88rem;
     }
   }
 
