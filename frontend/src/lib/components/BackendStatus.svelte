@@ -90,81 +90,208 @@
   });
 </script>
 
-{#if visible}
-  <div
-    class="status"
-    class:is-up={status === 'up'}
-    role="status"
-    aria-live="polite"
-  >
-    <span class="dot" aria-hidden="true"></span>
-    <span class="text">
-      {#if status === 'up'}
-        {t('status.up')}
-      {:else if slow}
-        {t('status.slow')}
-      {:else}
-        {t('status.starting')}
-      {/if}
-    </span>
-  </div>
-{/if}
+<!--
+  The live region is always in the DOM so assistive technology hears the text
+  change. `visible` only fades the lantern after a healthy start; it never
+  removes the node.
+-->
+<div
+  class="status"
+  class:is-up={status === 'up'}
+  class:is-slow={status !== 'up' && slow}
+  class:is-down={status !== 'up' && !slow}
+  class:is-hidden={!visible}
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+>
+  <span class="lantern" aria-hidden="true">
+    <svg viewBox="0 0 24 24" focusable="false">
+      <path class="lantern-frame" d="M8 4a4 3 0 0 1 8 0" />
+      <path class="lantern-frame" d="M7 5h10l-1 2H8L7 5Z" />
+      <rect class="lantern-frame" x="7" y="7" width="10" height="11" rx="2" />
+      <rect class="lantern-glass" x="9" y="9" width="6" height="7" rx="1" />
+      <path class="lantern-frame" d="M8 18h8l1 2H7l1-2Z" />
+      <path
+        class="lantern-flame"
+        d="M12 10.5c1.2 1.1 1.4 2.1.8 3-.5.8-1.5.8-2 0-.6-.9-.4-1.9 1.2-3Z"
+      />
+      <path class="lantern-slash" d="M5 4l14 17" />
+    </svg>
+  </span>
+  <span class="text">
+    {#if status === 'up'}
+      {t('status.up')}
+    {:else if slow}
+      {t('status.slow')}
+    {:else}
+      {t('status.down')}
+    {/if}
+  </span>
+</div>
 
 <style>
   .status {
-    position: fixed;
-    left: 14px;
-    bottom: calc(14px + env(safe-area-inset-bottom));
-    z-index: 60;
-    display: flex;
+    position: relative;
+    display: inline-flex;
+    flex: none;
     align-items: center;
-    gap: 8px;
-    max-width: min(320px, calc(100vw - 28px));
-    padding: 8px 12px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: rgba(7, 19, 13, 0.9);
-    box-shadow: var(--shadow-sm);
-    color: var(--text-soft);
-    font-size: 12px;
-    line-height: 1.35;
+    gap: 0.35rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.2rem;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-radius: var(--r-pill);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.2;
+    transition: opacity var(--dur) ease;
+  }
+
+  .status.is-up {
+    color: var(--pine-500);
+  }
+
+  .status.is-slow {
+    color: var(--gold-300);
+    background: rgba(242, 193, 78, 0.1);
+    border-color: rgba(242, 193, 78, 0.24);
+  }
+
+  .status.is-down {
+    color: #a9b6c2;
+    background: rgba(185, 198, 210, 0.06);
+    border-color: rgba(185, 198, 210, 0.18);
+  }
+
+  .status.is-hidden {
+    visibility: hidden;
+    opacity: 0;
     pointer-events: none;
-    backdrop-filter: blur(8px);
   }
 
-  .dot {
-    flex: 0 0 auto;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--danger);
-    box-shadow: 0 0 0 3px rgba(240, 122, 116, 0.16);
-    animation: pulse 1.8s ease-in-out infinite;
+  .lantern {
+    display: block;
+    flex: none;
+    width: 24px;
+    height: 26px;
   }
 
-  .is-up .dot {
-    background: var(--success);
-    box-shadow: 0 0 0 3px rgba(102, 199, 154, 0.16);
+  .lantern svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .lantern-frame {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .lantern-glass {
+    fill: rgba(242, 193, 78, 0.12);
+    stroke: currentColor;
+    stroke-width: 1.3;
+  }
+
+  .lantern-flame {
+    fill: var(--gold-300);
+    opacity: 0.95;
+    transform-origin: 12px 13px;
+    animation: flicker 2.8s ease-in-out infinite;
+  }
+
+  .is-up .lantern-flame {
+    fill: var(--pine-500);
     animation: none;
   }
 
-  .text {
-    min-width: 0;
+  .is-slow .lantern-flame {
+    animation-duration: 1.4s;
   }
 
-  @keyframes pulse {
+  .is-down .lantern-flame {
+    opacity: 0;
+  }
+
+  .lantern-slash {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    opacity: 0;
+  }
+
+  .is-down .lantern-slash {
+    opacity: 0.9;
+  }
+
+  /* On mobile the text is visually hidden until the status needs attention. */
+  .text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (max-width: 719px) {
+    .status.is-down .text,
+    .status.is-slow .text {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: auto;
+      height: auto;
+      padding: 0.35rem 0.55rem;
+      margin: 0;
+      overflow: visible;
+      clip: auto;
+      white-space: nowrap;
+      color: var(--cream-100);
+      background: var(--night-800);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      box-shadow: var(--shadow-sm);
+      z-index: 1;
+    }
+  }
+
+  @media (min-width: 720px) {
+    .text {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      overflow: visible;
+      clip: auto;
+      white-space: normal;
+    }
+  }
+
+  @keyframes flicker {
     0%,
     100% {
-      opacity: 1;
+      opacity: 0.95;
     }
     50% {
-      opacity: 0.45;
+      opacity: 0.55;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dot {
+    .lantern-flame {
       animation: none;
+      opacity: 0.95;
     }
   }
 </style>

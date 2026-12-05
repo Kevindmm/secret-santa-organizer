@@ -33,48 +33,41 @@
   .language-toggle {
     display: inline-flex;
     flex: none;
-    gap: 2px;
-    padding: 3px;
-    background: rgba(255, 255, 255, 0.045);
+    gap: 0;
+    padding: 2px;
+    background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--r-pill);
   }
 
   button {
     display: grid;
     place-items: center;
-    min-width: 34px;
-    min-height: 34px;
-    padding: 0 0.4rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
     color: var(--muted);
     background: transparent;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--r-pill);
     font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     transition:
-      color 0.18s ease,
-      background-color 0.18s ease;
+      color var(--dur-fast) ease,
+      background-color var(--dur-fast) ease;
   }
 
   button.active {
-    color: var(--text);
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset;
+    color: var(--gold-300);
+    background: rgba(242, 193, 78, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(242, 193, 78, 0.3);
   }
 
   @media (hover: hover) {
     button:hover:not(.active) {
       color: var(--text-soft);
-      background: rgba(255, 255, 255, 0.05);
-    }
-  }
-
-  @media (max-width: 380px) {
-    button {
-      min-width: 30px;
-      min-height: 30px;
+      background: var(--surface-hover);
     }
   }
 </style>

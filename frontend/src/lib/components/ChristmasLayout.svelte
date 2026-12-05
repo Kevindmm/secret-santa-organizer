@@ -3,30 +3,30 @@
   import { onMount } from 'svelte';
   import { Snowflake } from 'lucide-svelte';
   import { translator } from '$lib/i18n/index.svelte.js';
+  import BackendStatus from './BackendStatus.svelte';
   import SantaPanel from './SantaPanel.svelte';
   import LanguageToggle from './LanguageToggle.svelte';
 
   export let title = undefined;
 
   /**
-   * @typedef {{ id: number, left: number, size: number, duration: number, delay: number, opacity: number, drift: number, type: string }} Snowflake
+   * @typedef {{ id: number, left: number, top: number, size: number, duration: number, delay: number, opacity: number, drift: number, type: string }} Snowflake
    */
 
   /** @type {Snowflake[]} */
   let snowflakes = [];
 
   onMount(() => {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) return;
-
-    // Sparse, subtle snow: enough for atmosphere without covering the content.
-    snowflakes = Array.from({ length: 22 }, (_, i) => ({
+    // Always render the snow. With reduced motion it stays still instead of
+    // disappearing, so the winter night remains part of the identity.
+    snowflakes = Array.from({ length: 18 }, (_, i) => ({
       id: i,
       left: Math.random() * 100,
-      size: 7 + Math.random() * 10,
+      top: Math.random() * 100,
+      size: 6 + Math.random() * 8,
       duration: 18 + Math.random() * 18,
       delay: Math.random() * 18,
-      opacity: 0.1 + Math.random() * 0.28,
+      opacity: 0.08 + Math.random() * 0.2,
       drift: -50 + Math.random() * 100,
       type: getRandomSnowflakeType()
     }));
@@ -54,6 +54,7 @@
           class="snowflake"
           style="
             left: {flake.left}%;
+            top: {flake.top}%;
             font-size: {flake.size}px;
             opacity: {flake.opacity};
             animation-duration: {flake.duration}s;
@@ -70,7 +71,7 @@
       <div class="app-header-inner">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
-            <Snowflake size={20} strokeWidth={1.75} />
+            <Snowflake size={18} strokeWidth={1.75} />
           </span>
           <span class="brand-copy">
             <span class="brand-eyebrow">{$translator('app.brandEyebrow')}</span>
@@ -79,6 +80,7 @@
         </div>
 
         <div class="header-actions">
+          <BackendStatus />
           <LanguageToggle />
           <SantaPanel on:assigned={handleAssignment} />
         </div>
@@ -113,8 +115,9 @@
     min-height: 100vh;
     min-height: 100dvh;
     background:
-      radial-gradient(ellipse 80% 55% at 50% -10%, rgba(45, 122, 85, 0.28), transparent 70%),
-      linear-gradient(180deg, #081810 0%, #07130d 45%, #061009 100%);
+      radial-gradient(ellipse 90% 60% at 50% -12%, rgba(47, 122, 94, 0.24), transparent 70%),
+      radial-gradient(ellipse 60% 50% at 100% 8%, rgba(179, 32, 46, 0.1), transparent 70%),
+      linear-gradient(180deg, var(--night-900) 0%, var(--night-950) 100%);
   }
 
   .ambient {
@@ -132,21 +135,18 @@
     max-width: 720px;
     max-height: 720px;
     border-radius: 50%;
-    filter: blur(90px);
   }
 
   .glow-gold {
     top: -24%;
     right: -28%;
-    background: #c79b3a;
-    opacity: 0.15;
+    background: radial-gradient(circle, rgba(242, 193, 78, 0.16), transparent 68%);
   }
 
   .glow-red {
     bottom: -30%;
     left: -32%;
-    background: #a3312d;
-    opacity: 0.11;
+    background: radial-gradient(circle, rgba(179, 32, 46, 0.14), transparent 68%);
   }
 
   .snow {
@@ -156,8 +156,7 @@
 
   .snowflake {
     position: absolute;
-    top: -8vh;
-    color: rgba(255, 255, 255, 0.9);
+    color: rgba(255, 246, 232, 0.85);
     animation-name: snowfall;
     animation-timing-function: linear;
     animation-iteration-count: infinite;
@@ -166,7 +165,7 @@
 
   .app-shell {
     position: relative;
-    z-index: 1;
+    z-index: 10;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
@@ -177,30 +176,29 @@
     position: sticky;
     top: 0;
     z-index: 50;
-    padding-top: calc(0.7rem + var(--safe-top));
+    padding-top: calc(0.55rem + var(--safe-top));
     padding-right: max(1rem, env(safe-area-inset-right));
-    padding-bottom: 0.7rem;
+    padding-bottom: 0.55rem;
     padding-left: max(1rem, env(safe-area-inset-left));
-    background: linear-gradient(180deg, rgba(7, 19, 13, 0.94) 0%, rgba(7, 19, 13, 0.68) 100%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(18px) saturate(120%);
-    -webkit-backdrop-filter: blur(18px) saturate(120%);
+    background: rgba(14, 27, 43, 0.94);
+    border-bottom: 1px solid var(--line);
   }
 
   .app-header-inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.5rem;
     width: 100%;
-    max-width: 720px;
+    max-width: 1200px;
     margin: 0 auto;
+    min-width: 0;
   }
 
   .brand {
     display: flex;
     align-items: center;
-    gap: 0.7rem;
+    gap: 0.55rem;
     min-width: 0;
   }
 
@@ -208,32 +206,32 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.1rem;
   }
 
   .brand-mark {
     display: grid;
     flex: none;
     place-items: center;
-    width: 42px;
-    height: 42px;
-    color: var(--gold);
-    background: linear-gradient(145deg, rgba(233, 203, 123, 0.18), rgba(233, 203, 123, 0.05));
-    border: 1px solid rgba(233, 203, 123, 0.24);
-    border-radius: 14px;
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12) inset;
+    width: 38px;
+    height: 38px;
+    color: var(--gold-300);
+    background: radial-gradient(circle at 35% 30%, rgba(242, 193, 78, 0.2), rgba(242, 193, 78, 0.04));
+    border: 1px solid rgba(242, 193, 78, 0.28);
+    border-radius: 50%;
+    box-shadow: 0 1px 0 rgba(255, 246, 232, 0.12) inset;
   }
 
   .brand-copy {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    line-height: 1.15;
+    line-height: 1.1;
   }
 
   .brand-eyebrow {
-    color: var(--gold);
-    font-size: 0.62rem;
+    color: var(--gold-300);
+    font-size: 0.56rem;
     font-weight: 700;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -242,7 +240,7 @@
   .brand-title {
     overflow: hidden;
     color: var(--text);
-    font-size: 0.98rem;
+    font-size: 0.95rem;
     font-weight: 650;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -253,15 +251,15 @@
     width: 100%;
     max-width: 720px;
     margin: 0 auto;
-    padding: 1.5rem max(1rem, env(safe-area-inset-left)) 2.5rem max(1rem, env(safe-area-inset-right));
+    padding: 1.25rem max(1rem, env(safe-area-inset-left)) 2.5rem max(1rem, env(safe-area-inset-right));
   }
 
   .app-footer {
     width: 100%;
-    max-width: 720px;
+    max-width: 1200px;
     margin: 0 auto;
-    padding: 1rem 1.25rem calc(1.25rem + var(--safe-bottom));
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    padding: 1.1rem 1.25rem calc(1.1rem + var(--safe-bottom));
+    border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: 0.76rem;
     text-align: center;
@@ -269,6 +267,12 @@
 
   .app-footer p {
     margin: 0;
+  }
+
+  .app-footer a {
+    color: var(--cream-200);
+    text-decoration-color: rgba(243, 230, 210, 0.45);
+    text-underline-offset: 3px;
   }
 
   @keyframes snowfall {
@@ -280,6 +284,30 @@
     }
   }
 
+  @media (max-width: 479px) {
+    .app-header {
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+    }
+
+    .brand {
+      gap: 0.45rem;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+    }
+
+    .brand-eyebrow {
+      display: none;
+    }
+
+    .brand-title {
+      font-size: 0.88rem;
+    }
+  }
+
   @media (min-width: 640px) {
     .app-main {
       padding-top: 2.25rem;
@@ -288,18 +316,14 @@
     }
 
     .brand-title {
-      font-size: 1.05rem;
+      font-size: 1.02rem;
     }
   }
 
-  @media (max-width: 380px) {
-    .brand-mark {
-      width: 38px;
-      height: 38px;
-    }
-
-    .brand-title {
-      font-size: 0.9rem;
+  @media (prefers-reduced-motion: reduce) {
+    .snowflake {
+      animation: none !important;
+      opacity: 0.45 !important;
     }
   }
 </style>

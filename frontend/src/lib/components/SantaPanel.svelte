@@ -591,8 +591,6 @@
       aria-modal="true"
       aria-labelledby="santa-title"
     >
-      <div class="sheet-handle" aria-hidden="true"></div>
-
       <div class="sheet-head">
         <div class="sheet-title">
           <p class="eyebrow">{$translator('santa.eyebrow')}</p>

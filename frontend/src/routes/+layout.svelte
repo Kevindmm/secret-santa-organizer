@@ -2,7 +2,6 @@
 	import { onMount } from 'svelte';
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
-	import BackendStatus from '$lib/components/BackendStatus.svelte';
 	import { API_URL } from '$lib/config';
 	import {
 		getLocale,
@@ -41,6 +40,4 @@
 	<meta name="description" content={t('app.description')} />
 </svelte:head>
 
-<!-- Mounted before the content so the health request starts on page load. -->
-<BackendStatus />
 {@render children()}
