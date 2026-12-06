@@ -384,7 +384,7 @@
     height: auto;
     opacity: 0.8; /* algo translúcido para no competir con la lectura */
     pointer-events: none;
-    z-index: var(--z-santa);
+    z-index: 60; /* por encima del contenido (app-shell: 10, header: 50) */
     /* Empieza dentro de pantalla, arriba-izquierda. La animación lo lleva a la derecha. */
     transform: translateX(0);
     animation: santa-fly 20s linear infinite alternate;   /* va y vuelve, nunca desaparece */
@@ -451,6 +451,20 @@
   :global(html.animations-paused) .trail-star,
   :global(html.animations-paused) .snowflake {
     animation-play-state: paused !important;
+  }
+
+  /* app.css congela TODAS las animaciones bajo prefers-reduced-motion.
+     Santa siempre vuela (petición del usuario): se exime con !important. */
+  @media (prefers-reduced-motion: reduce) {
+    .santa-sleigh {
+      animation: santa-fly 20s linear infinite alternate !important;
+      animation-duration: 20s !important;
+      animation-iteration-count: infinite !important;
+    }
+    .trail-star {
+      animation: none !important;
+      opacity: 0.65 !important;
+    }
   }
 
   /* Santa siempre vuela (petición del usuario): no se congela bajo
