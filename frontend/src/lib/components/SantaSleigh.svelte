@@ -183,9 +183,9 @@
     const vy = (Math.random() - 0.5) * 0.08 - 0.025;
 
     // Smaller particles.
-    const size = Math.random() > 0.92
+    const size = (Math.random() > 0.92
       ? 0.8 + Math.random() * 0.4
-      : 0.35 + Math.random() * 0.55;
+      : 0.35 + Math.random() * 0.55) * 1.2;
 
     // Lifetime around 3.5s with variation.
     const lifetime = TRAIL_DURATION * (0.7 + Math.random() * 0.6);
