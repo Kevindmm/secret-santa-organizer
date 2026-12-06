@@ -376,7 +376,7 @@
      siempre activo (también en móvil). Va por debajo del contenido. */
   .santa-sleigh {
     position: fixed;
-    top: 8vh;
+    top: 10vh;
     left: 0;
     width: 120px;
     height: auto;
@@ -385,9 +385,7 @@
     z-index: var(--z-santa);
     /* Empieza fuera de pantalla a la izquierda; la animación lo lleva a la derecha. */
     transform: translateX(-140px);
-    /* Solo este elemento lleva will-change: nunca uno por estrella. */
-    will-change: transform;
-    animation: santa-fly 13s linear 6s infinite;   /* ~9 s de vuelo, ~4 s de reposo */
+    animation: santa-fly 40s linear 6s infinite;   /* ~24 s de vuelo, ~16 s de reposo */
   }
 
   .santa-svg {
@@ -411,20 +409,24 @@
   .trail-7 { animation: twinkle-1 2.7s ease-in-out infinite 3.6s; }
 
   @keyframes santa-fly {
+    /* Camino tipo semicírculo: empieza abajo-izquierda,
+       sube hasta el centro y baja hacia abajo-derecha.
+       Los destinos usan calc(100vw - 120px) para que el trineo nunca se salga
+       por la derecha (120px cubre el ancho máximo del trineo). */
     0% {
-      transform: translateX(-140px) translateY(0) scale(1);
+      transform: translateX(-140px) translateY(4vh);
     }
     25% {
-      transform: translateY(-14vh) scale(1.02);
+      transform: translateX(calc(25vw - 20px)) translateY(-6vh);
     }
     50% {
-      transform: translateY(0) scale(1);
+      transform: translateX(calc(50vw - 60px)) translateY(-14vh); /* cima del arco */
     }
-    69% {
-      transform: translateX(100vw) translateY(-10vh) scale(1.01);
+    75% {
+      transform: translateX(calc(75vw - 90px)) translateY(-6vh);
     }
     100% {
-      transform: translateX(100vw) translateY(0) scale(1);
+      transform: translateX(calc(100vw - 140px)) translateY(4vh); /* termina abajo-derecha, dentro de pantalla */
     }
   }
 
@@ -464,7 +466,7 @@
     .santa-svg,
     .trail-star,
     .snowflake {
-      animation-duration: 13s !important;
+      animation-duration: 40s !important;
       animation-iteration-count: infinite !important;
     }
   }
@@ -492,8 +494,9 @@
     color: var(--cream-200);
     font: inherit;
     font-size: 0.76rem;
-    padding: 0;
-    margin: 0;
+    /* Zona táctil ≥ 44 px, igual que el enlace de Privacidad. */
+    padding-block: 16px;
+    margin-block: -16px;
     cursor: pointer;
     text-decoration: underline;
     text-decoration-color: rgba(243, 230, 210, 0.45);
