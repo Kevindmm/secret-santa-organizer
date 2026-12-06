@@ -39,7 +39,8 @@
     lifetime: number;
     velocityX: number;
     velocityY: number;
-    sparkle: boolean;
+    rotation: number;
+    rotationSpeed: number;
   }
 
   let trailParticles: TrailParticle[] = [];
@@ -102,17 +103,16 @@
     const bounds = art.getBoundingClientRect();
 
     return {
-      x: bounds.left + bounds.width * 0.12,
-      y: bounds.top + bounds.height * 0.72,
+      x: bounds.left + bounds.width * (110 / 560),
+      y: bounds.top + bounds.height * (178 / 240),
     };
   }
 
   function spawnParticle(x: number, y: number, now: number) {
-    // Perpendicular offset around the sleigh's rear (10-28px).
-    const perpOffset = 10 + Math.random() * 18;
-    // Additional irregular horizontal/vertical variation (4-12px).
-    const jitterX = (Math.random() - 0.5) * 8;
-    const jitterY = (Math.random() - 0.5) * 8;
+    // Horizontal displacement always negative (behind the sleigh, 4-20px).
+    const offsetX = -(4 + Math.random() * 16);
+    // Symmetric vertical dispersion (-14px to +14px).
+    const offsetY = (Math.random() - 0.5) * 28;
 
     // Gentle independent velocity - not all particles move backward.
     const vx = (Math.random() - 0.5) * 0.15;
@@ -127,9 +127,13 @@
     const roll = Math.random();
     const color = roll > 0.92 ? '#FFF4D7' : roll > 0.75 ? '#D4A017' : '#F2C14E';
 
+    // Fixed initial rotation and slow independent rotation speed.
+    const rotation = Math.random() * Math.PI * 2;
+    const rotationSpeed = (Math.random() - 0.5) * 0.0002;
+
     trailParticles.push({
-      x: x + perpOffset * 0.3 + jitterX,
-      y: y + perpOffset * 0.7 + jitterY,
+      x: x + offsetX,
+      y: y + offsetY,
       size,
       color,
       opacity: 0.5 + Math.random() * 0.5,
@@ -137,8 +141,65 @@
       lifetime,
       velocityX: vx,
       velocityY: vy,
-      sparkle: Math.random() > 0.95,
+      rotation,
+      rotationSpeed,
     });
+  }
+
+  function drawSnowflake(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    size: number,
+    color: string,
+    opacity: number,
+    rotation: number
+  ) {
+    const armLength = size * 1.4;
+    const branchLength = size * 0.6;
+    const branchOffset = size * 0.75;
+    const branchAngle = Math.PI / 6;
+
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = opacity;
+    ctx.lineWidth = Math.max(0.8, size * 0.18);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+
+    for (let i = 0; i < 6; i++) {
+      const angle = (i * Math.PI) / 3;
+
+      // Main arm.
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(angle) * armLength, Math.sin(angle) * armLength);
+      ctx.stroke();
+
+      // Small diagonal branches near the outer end.
+      const bx = Math.cos(angle) * branchOffset;
+      const by = Math.sin(angle) * branchOffset;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(
+        bx + Math.cos(angle + branchAngle) * branchLength,
+        by + Math.sin(angle + branchAngle) * branchLength
+      );
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(
+        bx + Math.cos(angle - branchAngle) * branchLength,
+        by + Math.sin(angle - branchAngle) * branchLength
+      );
+      ctx.stroke();
+    }
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 
   function drawTrail(now: number) {
@@ -175,20 +236,10 @@
 
       ctx.globalAlpha = opacity;
 
-      if (p.sparkle) {
-        // Occasional tiny four-point star sparkle.
-        const s = p.size * 1.4;
-        ctx.fillStyle = p.color;
-        ctx.fillRect(px - s / 4, py - s / 4, s / 2, s / 2);
-        ctx.fillRect(px - s / 8, py - s / 2, s / 4, s);
-        ctx.fillRect(px - s / 2, py - s / 8, s, s / 4);
-      } else {
-        // Small softly rendered golden dot.
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(px, py, p.size, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Slowly rotate each snowflake over its lifetime.
+      const currentRotation = p.rotation + p.rotationSpeed * age;
+
+      drawSnowflake(ctx, px, py, p.size, p.color, opacity, currentRotation);
     }
 
     ctx.globalAlpha = 1;
