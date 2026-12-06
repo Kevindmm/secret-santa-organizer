@@ -453,23 +453,9 @@
     animation-play-state: paused !important;
   }
 
-  /* Con prefers-reduced-motion, Santa y su estela quedan quietos y visibles.
-     No se ocultan ni se forzan a moverse. */
-  @media (prefers-reduced-motion: reduce) {
-    .santa-sleigh {
-      animation: none;
-      transform: translate3d(0, 0, 0);
-    }
-
-    .trail-star {
-      animation: none;
-      opacity: 0.65;
-    }
-
-    .snowflake {
-      animation: none;
-    }
-  }
+  /* Santa siempre vuela (petición del usuario): no se congela bajo
+     prefers-reduced-motion. Solo se pausa con el botón de pausa o el
+     panel Santa abierto. */
 
   /* Móvil: trineo más pequeño (~72 px) y translúcido. */
   @media (max-width: 479px) {
