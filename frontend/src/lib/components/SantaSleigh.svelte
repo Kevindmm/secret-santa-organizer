@@ -22,6 +22,11 @@
   let flightTl: gsap.core.Timeline | null = null;
   let floatTl: gsap.core.Timeline | null = null;
   let resizeListener: (() => void) | null = null;
+  let trailFrame: number | null = null;
+
+  const TRAIL_DURATION = 3500;
+  let trailPoints: Array<{ x: number; y: number; time: number }> = $state.raw([]);
+  let trailSegments: Array<{ d: string; opacity: number }> = $state([]);
 
   function cleanup() {
     if (flightTl) {
@@ -32,10 +37,57 @@
       floatTl.kill();
       floatTl = null;
     }
+    if (trailFrame !== null) {
+      gsap.ticker.remove(updateTrailFromTick);
+      trailFrame = null;
+    }
     if (resizeListener) {
       window.removeEventListener('resize', resizeListener);
       resizeListener = null;
     }
+    clearTrail();
+  }
+
+  function clearTrail() {
+    trailPoints = [];
+    trailSegments = [];
+  }
+
+  function rebuildTrailSegments(): void {
+    const now = performance.now();
+    const cutoff = now - TRAIL_DURATION;
+
+    while (trailPoints.length > 0 && trailPoints[0].time < cutoff) {
+      trailPoints.shift();
+    }
+
+    if (trailPoints.length < 2) {
+      trailSegments = [];
+      return;
+    }
+
+    const segments: Array<{ d: string; opacity: number }> = [];
+    for (let i = 1; i < trailPoints.length; i++) {
+      const p0 = trailPoints[i - 1];
+      const p1 = trailPoints[i];
+      const age = now - p1.time;
+      const opacity = Math.max(0, 1 - age / TRAIL_DURATION) * 0.85;
+      if (opacity <= 0) continue;
+      segments.push({
+        d: `M ${p0.x.toFixed(1)},${p0.y.toFixed(1)} L ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`,
+        opacity,
+      });
+    }
+    trailSegments = segments;
+  }
+
+  function updateTrailFromTick() {
+    if (!artEl) return;
+    const bounds = artEl.getBoundingClientRect();
+    const trailX = bounds.left + bounds.width * 0.5;
+    const trailY = bounds.top + bounds.height * 0.5;
+    trailPoints.push({ x: trailX, y: trailY, time: performance.now() });
+    rebuildTrailSegments();
   }
 
   function buildAnimation() {
@@ -48,14 +100,18 @@
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
     const sleighW = art.offsetWidth || 190;
+    const sleighH = art.offsetHeight || 120;
+
+    const startY = viewportH * 0.5 - sleighH * 0.5;
 
     // Four consecutive left-to-right passes, each covering the full viewport.
     // Repositioning between passes happens instantly while the sleigh is
     // completely outside the viewport, so there is no visible teleportation.
+    // First pass enters from middle-left (50% height) and curves upward.
     const p1 = [
-      { x: -sleighW, y: viewportH * 0.10 },
-      { x: viewportW * 0.25, y: viewportH * 0.06 },
-      { x: viewportW * 0.65, y: viewportH * 0.13 },
+      { x: -sleighW, y: startY },
+      { x: viewportW * 0.25, y: viewportH * 0.38 },
+      { x: viewportW * 0.60, y: viewportH * 0.16 },
       { x: viewportW + sleighW, y: viewportH * 0.22 },
     ];
     const p2 = [
@@ -81,15 +137,17 @@
     // Each pass is a separate motionPath segment so there are no diagonal
     // connections between passes. Repositioning uses tl.set() with zero
     // duration, executed while the sleigh is outside the viewport.
+    // The trail is cleared between passes so no connecting line appears.
     flightTl = gsap.timeline({ repeat: -1 });
 
-    flightTl.set(flight, { x: -sleighW, y: viewportH * 0.10 });
+    flightTl.set(flight, { x: -sleighW, y: startY });
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
       motionPath: { path: p1, type: 'thru', autoRotate: false },
     });
 
+    flightTl.call(clearTrail);
     flightTl.set(flight, { x: -sleighW, y: viewportH * 0.38 });
     flightTl.to(flight, {
       duration: 16,
@@ -97,6 +155,7 @@
       motionPath: { path: p2, type: 'thru', autoRotate: false },
     });
 
+    flightTl.call(clearTrail);
     flightTl.set(flight, { x: -sleighW, y: viewportH * 0.70 });
     flightTl.to(flight, {
       duration: 16,
@@ -104,12 +163,17 @@
       motionPath: { path: p3, type: 'thru', autoRotate: false },
     });
 
+    flightTl.call(clearTrail);
     flightTl.set(flight, { x: -sleighW, y: viewportH * 0.88 });
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
       motionPath: { path: p4, type: 'thru', autoRotate: false },
     });
+
+    // Drive trail updates from GSAP's ticker (synced with animation frames).
+    gsap.ticker.add(updateTrailFromTick);
+    trailFrame = 1;
 
     // Subtle independent float on the inner art element only (orientation fixed).
     floatTl = gsap.timeline({ repeat: -1, yoyo: true });
@@ -152,6 +216,17 @@
       if (paused) floatTl.pause();
       else floatTl.play();
     }
+    if (paused || reducedMotion) {
+      if (trailFrame !== null) {
+        gsap.ticker.remove(updateTrailFromTick);
+        trailFrame = null;
+      }
+    } else {
+      if (trailFrame === null && flightTl) {
+        gsap.ticker.add(updateTrailFromTick);
+        trailFrame = 1;
+      }
+    }
   });
 
   onDestroy(() => {
@@ -166,6 +241,38 @@
   bind:this={flightEl}
   aria-hidden="true"
 >
+  <!-- Golden trail: full-screen SVG, coordinates in viewport pixels. -->
+  <svg
+    class="santa-trail-svg"
+    focusable="false"
+    aria-hidden="true"
+    width="100vw"
+    height="100vh"
+    style="position: fixed; inset: 0; display: block; pointer-events: none; z-index: 59;"
+  >
+    <defs>
+      <filter id="santa-trail-glow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="2.5" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+    {#each trailSegments as segment}
+      <path
+        d={segment.d}
+        fill="none"
+        stroke="#F2C14E"
+        stroke-width="3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        filter="url(#santa-trail-glow)"
+        opacity={segment.opacity}
+      />
+    {/each}
+  </svg>
+
   <div class="santa-sleigh-art" bind:this={artEl}>
     <svg class="santa-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" fill="none" role="img" aria-hidden="true">
       <defs>
@@ -302,6 +409,12 @@
   .santa-svg {
     width: 100%;
     height: auto;
+    display: block;
+  }
+
+  .santa-trail-svg {
+    width: 100vw;
+    height: 100vh;
     display: block;
   }
 
