@@ -470,6 +470,19 @@
     animation-play-state: paused !important;
   }
 
+  /* app.css congela TODAS las animaciones bajo prefers-reduced-motion.
+     Santa y su estela siempre vuelan (petición del usuario): se eximen de ese
+     congelamiento global aunque el sistema pida reducir movimiento. */
+  @media (prefers-reduced-motion: reduce) {
+    .santa-sleigh,
+    .santa-svg,
+    .trail-star,
+    .snowflake {
+      animation-duration: 13s !important;
+      animation-iteration-count: infinite !important;
+    }
+  }
+
   /* Móvil: trineo más pequeño (~72 px) y translúcido. */
   @media (max-width: 479px) {
     .santa-sleigh {
