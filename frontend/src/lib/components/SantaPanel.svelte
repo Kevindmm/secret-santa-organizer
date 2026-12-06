@@ -1,16 +1,18 @@
 <!-- frontend/src/lib/components/SantaPanel.svelte -->
 <script>
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import {
     AlertCircle,
     Check,
-    Clock,
     Info,
     KeyRound,
     Mail,
+    MailCheck,
+    MailOpen,
     RefreshCw,
     Shuffle,
     Sparkles,
+    Stamp,
     Trash2,
     UserX,
     Users,
@@ -48,6 +50,22 @@
   /** @type {AbortController | undefined} */
   let participantsController;
   let participantsRequestId = 0;
+  /** Element that opened the panel, so focus can return to it on close. */
+  /** @type {HTMLElement | null} */
+  let triggerElement = null;
+  /** @type {HTMLElement | null} */
+  let sheetElement = null;
+  /** @type {HTMLElement | null} */
+  let deleteGateElement = null;
+  /** @type {HTMLElement | null} */
+  let drawGateElement = null;
+  /** @type {HTMLElement | null} */
+  let recoveryGateElement = null;
+  /** Buttons that opened the current password gate, for focus restoration. */
+  /** @type {HTMLElement | null} */
+  let drawGateTrigger = null;
+  /** @type {HTMLElement | null} */
+  let deleteGateTrigger = null;
   /** @type {{ kind: 'participant', participant: Participant } | { kind: 'game' } | null} */
   let deleteRequest = null;
   let deletePassword = '';
@@ -149,6 +167,7 @@
   // for example right after joining a game in the same session. Only a complete
   // code is queried.
   function openAdminPanel() {
+    triggerElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     showAdminPanel = true;
     const code = adminGameCode.trim().toUpperCase();
 
@@ -157,6 +176,14 @@
     recoveryAvailable = false;
     drawPasswordOpen = false;
     recoveryOpen = false;
+
+    // Move focus into the sheet once it exists: the code field is the first
+    // thing the organizer needs, and screen readers announce the dialog.
+    tick().then(() => {
+      const firstField = sheetElement?.querySelector('input');
+      if (firstField instanceof HTMLElement) firstField.focus();
+      else sheetElement?.focus();
+    });
 
     if (code.length !== GAME_CODE_LENGTH) {
       lastLoadedCode = '';
@@ -182,9 +209,13 @@
     return (name || '?').trim().charAt(0).toUpperCase() || '?';
   }
 
-  function requestDrawConfirmation() {
+  /**
+   * @param {HTMLElement | null} trigger
+   */
+  function requestDrawConfirmation(trigger) {
     if (confirmedParticipants.length < 3 || adminLoading) return;
 
+    drawGateTrigger = trigger;
     deleteRequest = null;
     deletePassword = '';
     deletePasswordError = null;
@@ -214,6 +245,13 @@
     recoveryEmail = '';
     recoverySent = false;
     recoveryError = null;
+
+    // Devolver el foco al botón que abrió la capa.
+    tick().then(() => {
+      const target = drawGateTrigger;
+      drawGateTrigger = null;
+      if (target && document.contains(target)) target.focus();
+    });
   }
 
   function openRecovery() {
@@ -228,6 +266,14 @@
     recoveryOpen = false;
     recoveryError = null;
     recoverySent = false;
+
+    // The recovery layer is gone; put focus back inside the gate underneath.
+    tick().then(() => {
+      const layer = deleteRequest ? deleteGateElement : drawGateElement;
+      const field = layer?.querySelector('input');
+      if (field instanceof HTMLElement) field.focus();
+      else layer?.focus();
+    });
   }
 
   async function requestPasswordReset() {
@@ -376,6 +422,13 @@
     deletingParticipantId = null;
     deletingGame = false;
     loadingParticipants = false;
+
+    // Return focus to the trigger after the shell stops being inert.
+    tick().then(() => {
+      const target = triggerElement;
+      triggerElement = null;
+      if (target && document.contains(target)) target.focus();
+    });
   }
 
   /** @param {number} status */
@@ -387,9 +440,14 @@
   }
 
   /** @param {Participant} participant */
-  function requestParticipantDelete(participant) {
+  /**
+   * @param {Participant} participant
+   * @param {HTMLElement | null} trigger
+   */
+  function requestParticipantDelete(participant, trigger) {
     if (!participant?.id || !normalizedAdminCode || participant.assigned) return;
 
+    deleteGateTrigger = trigger;
     adminError = null;
     drawPasswordOpen = false;
     drawPassword = '';
@@ -403,9 +461,13 @@
     deletePasswordError = null;
   }
 
-  function requestGameDelete() {
+  /**
+   * @param {HTMLElement | null} trigger
+   */
+  function requestGameDelete(trigger) {
     if (!normalizedAdminCode || deletingGame) return;
 
+    deleteGateTrigger = trigger;
     adminError = null;
     drawPasswordOpen = false;
     drawPassword = '';
@@ -424,6 +486,13 @@
     deleteRequest = null;
     deletePassword = '';
     deletePasswordError = null;
+
+    // Devolver el foco al botón que abrió la capa.
+    tick().then(() => {
+      const target = deleteGateTrigger;
+      deleteGateTrigger = null;
+      if (target && document.contains(target)) target.focus();
+    });
   }
 
   async function submitDelete() {
@@ -505,9 +574,50 @@
     }
   }
 
+  const FOCUSABLE_SELECTOR =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  /** Topmost dialog: recovery sits above the password gates, which sit above the sheet. */
+  function topLayer() {
+    if (recoveryOpen) return recoveryGateElement;
+    if (deleteRequest) return deleteGateElement;
+    if (drawPasswordOpen) return drawGateElement;
+    return sheetElement;
+  }
+
   /** @param {KeyboardEvent} event */
   function handleKeydown(event) {
-    if (event.key !== 'Escape' || !showAdminPanel) return;
+    if (!showAdminPanel) return;
+
+    if (event.key === 'Tab') {
+      const layer = topLayer();
+      if (!layer) return;
+
+      const items = Array.from(layer.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+        (element) => element.getClientRects().length > 0
+      );
+
+      if (items.length === 0) {
+        event.preventDefault();
+        layer.focus();
+        return;
+      }
+
+      const first = /** @type {HTMLElement} */ (items[0]);
+      const last = /** @type {HTMLElement} */ (items[items.length - 1]);
+      const active = document.activeElement;
+
+      if (event.shiftKey && (active === first || !layer.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !layer.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+
+    if (event.key !== 'Escape') return;
     if (recoveryOpen) {
       backFromRecovery();
       return;
@@ -550,11 +660,25 @@
     };
   }
 
+  // After the reset request the email field is gone; keep focus inside the
+  // recovery card so the confirmation is announced from a focused dialog.
+  $: if (recoveryOpen && recoverySent) {
+    tick().then(() => recoveryGateElement?.focus());
+  }
+
   // Lock the page behind the sheet. The class on <html> also pauses the
-  // ambient snow animation while the panel is open.
+  // ambient snow animation while the panel is open. The shell becomes inert so
+  // keyboard and screen readers stay inside the dialog; the sheet is portaled
+  // to <body>, so it is not affected.
   $: if (typeof document !== 'undefined') {
     document.documentElement.classList.toggle('modal-open', showAdminPanel);
     document.body.style.overflow = showAdminPanel ? 'hidden' : '';
+
+    const shell = document.querySelector('.christmas-layout');
+    if (shell) {
+      if (showAdminPanel) shell.setAttribute('inert', '');
+      else shell.removeAttribute('inert');
+    }
   }
 
   onDestroy(() => {
@@ -563,6 +687,7 @@
     if (typeof document !== 'undefined') {
       document.documentElement.classList.remove('modal-open');
       document.body.style.overflow = '';
+      document.querySelector('.christmas-layout')?.removeAttribute('inert');
     }
   });
 </script>
@@ -590,6 +715,8 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="santa-title"
+      tabindex="-1"
+      bind:this={sheetElement}
     >
       <div class="sheet-head">
         <div class="sheet-title">
@@ -611,7 +738,7 @@
       {#if adminSuccess}
         <div class="success-message" role="status">
           <span class="success-mark" aria-hidden="true">
-            <Check size={30} strokeWidth={2.2} />
+            <Stamp size={30} strokeWidth={1.9} />
           </span>
           <h3>{$translator('santa.successTitle')}</h3>
           <p class="success-lede">
@@ -686,6 +813,8 @@
             </p>
           </div>
 
+          <div class="panel-columns">
+            <div class="panel-col panel-col--list">
           <!-- Participants list -->
           {#if normalizedAdminCode.length === GAME_CODE_LENGTH}
             <section class="participants-section" aria-live="polite">
@@ -747,17 +876,17 @@
 
                       {#if participant.confirmed === false}
                         <span class="status-pill unconfirmed" title={$translator('santa.unconfirmedTitle')}>
-                          <Clock size={13} aria-hidden="true" />
+                          <MailOpen size={13} aria-hidden="true" />
                           {$translator('santa.unconfirmed')}
                         </span>
                       {:else if participant.assigned}
                         <span class="status-pill assigned">
-                          <Check size={13} aria-hidden="true" />
+                          <Stamp size={13} aria-hidden="true" />
                           {$translator('santa.assigned')}
                         </span>
                       {:else}
                         <span class="status-pill confirmed">
-                          <Check size={13} aria-hidden="true" />
+                          <MailCheck size={13} aria-hidden="true" />
                           {$translator('santa.confirmed')}
                         </span>
                       {/if}
@@ -766,7 +895,7 @@
                         <button
                           type="button"
                           class="delete-participant"
-                          on:click={() => requestParticipantDelete(participant)}
+                          on:click={(event) => requestParticipantDelete(participant, event.currentTarget)}
                           disabled={deletingParticipantId === participant.id || deletingGame}
                           aria-label={$translator('santa.deleteParticipantAria', {
                             name: participant.name || $translator('santa.participantFallback')
@@ -801,9 +930,13 @@
               {/if}
             </section>
           {/if}
+            </div>
 
+            <div class="panel-col panel-col--side">
           {#if normalizedAdminCode.length === GAME_CODE_LENGTH}
-            <InviteShare code={normalizedAdminCode} />
+            <div class="panel-share paper">
+              <InviteShare code={normalizedAdminCode} />
+            </div>
           {/if}
 
           <div class="requirements">
@@ -828,7 +961,7 @@
             <button
               type="button"
               class="btn btn-primary btn-block"
-              on:click={requestDrawConfirmation}
+              on:click={(event) => requestDrawConfirmation(event.currentTarget)}
               disabled={adminLoading ||
                 deletingGame ||
                 !adminGameCode.trim() ||
@@ -862,7 +995,7 @@
               <button
                 type="button"
                 class="delete-game-btn"
-                on:click={requestGameDelete}
+                on:click={(event) => requestGameDelete(event.currentTarget)}
                 disabled={adminLoading || deletingGame}
               >
                 {#if deletingGame}
@@ -875,6 +1008,8 @@
               </button>
             </div>
           {/if}
+            </div>
+          </div>
         </div>
       {/if}
     </div>
@@ -882,10 +1017,12 @@
     {#if deleteRequest && !recoveryOpen}
       <div class="password-gate" role="presentation" on:click|self={cancelDelete}>
         <div
-          class="password-gate-card"
+          class="password-gate-card paper"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-gate-title"
+          tabindex="-1"
+          bind:this={deleteGateElement}
         >
           <span class="gate-mark" aria-hidden="true">
             <KeyRound size={24} strokeWidth={2} />
@@ -959,10 +1096,12 @@
     {#if drawPasswordOpen && !recoveryOpen}
       <div class="password-gate" role="presentation" on:click|self={cancelDrawPassword}>
         <div
-          class="password-gate-card"
+          class="password-gate-card paper"
           role="dialog"
           aria-modal="true"
           aria-labelledby="draw-gate-title"
+          tabindex="-1"
+          bind:this={drawGateElement}
         >
           <span class="gate-mark" aria-hidden="true">
             <KeyRound size={24} strokeWidth={2} />
@@ -1028,10 +1167,12 @@
     {#if recoveryOpen}
       <div class="password-gate recovery-gate" role="presentation" on:click|self={backFromRecovery}>
         <div
-          class="password-gate-card"
+          class="password-gate-card paper"
           role="dialog"
           aria-modal="true"
           aria-labelledby="recovery-gate-title"
+          tabindex="-1"
+          bind:this={recoveryGateElement}
         >
           <span class="gate-mark" aria-hidden="true">
             <Mail size={24} strokeWidth={2} />
@@ -1743,15 +1884,15 @@
     padding: 0.85rem 0.9rem;
     margin: 1.1rem 0 0;
     text-align: left;
-    background: rgba(102, 199, 154, 0.09);
-    border: 1px solid rgba(102, 199, 154, 0.24);
-    border-radius: 16px;
+    background: rgba(47, 122, 94, 0.14);
+    border: 1px solid rgba(47, 122, 94, 0.34);
+    border-radius: var(--r-md);
   }
 
   .mail-notice > :global(svg) {
     flex: none;
     margin-top: 0.1rem;
-    color: var(--success);
+    color: var(--pine-500);
   }
 
   .mail-notice div {
@@ -1761,7 +1902,7 @@
   }
 
   .mail-notice strong {
-    color: #bdf6da;
+    color: var(--cream-100);
     font-size: 0.67rem;
     font-weight: 700;
     letter-spacing: 0.09em;
@@ -1775,8 +1916,8 @@
   }
 
   .mail-notice.is-warning {
-    background: rgba(240, 122, 116, 0.08);
-    border-color: rgba(240, 122, 116, 0.26);
+    background: rgba(179, 32, 46, 0.14);
+    border-color: rgba(240, 122, 116, 0.32);
   }
 
   .mail-notice.is-warning > :global(svg) {
@@ -1784,7 +1925,7 @@
   }
 
   .mail-notice.is-warning strong {
-    color: #ffc9c5;
+    color: #ffd5d0;
   }
 
   .sheet-progress {
@@ -1800,7 +1941,7 @@
     width: 100%;
     height: 100%;
     content: "";
-    background: linear-gradient(90deg, var(--gold), var(--success));
+    background: linear-gradient(90deg, var(--gold-300), var(--pine-500));
     border-radius: inherit;
     transform-origin: left center;
     animation: progress 10s linear forwards;
@@ -1824,6 +1965,264 @@
     .admin-trigger {
       width: 48px;
       padding: 0;
+    }
+  }
+  /* Hoja: fieltro nocturno, pantalla completa en móvil. ------- */
+
+  @media (max-width: 639px) {
+    .sheet {
+      height: 100dvh;
+      max-height: 100dvh;
+      padding: 0 1rem calc(1.1rem + var(--safe-bottom));
+      border: 0;
+      border-radius: 0;
+    }
+
+    /* Cerrar siempre visible mientras la hoja hace scroll. */
+    .sheet-head {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      margin: 0 -1rem 1rem;
+      padding: calc(0.85rem + var(--safe-top)) 1rem 0.8rem;
+      background: var(--night-900);
+      border-bottom: 1px solid var(--line);
+    }
+  }
+
+  @media (min-width: 640px) {
+    .sheet {
+      max-width: 960px;
+      padding: 1.35rem 1.5rem 1.5rem;
+    }
+  }
+
+  .panel-columns {
+    display: grid;
+    gap: 1.1rem;
+    min-width: 0;
+  }
+
+  .panel-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    min-width: 0;
+  }
+
+  .panel-share {
+    border-radius: var(--r-md);
+  }
+
+  .panel-share :global(.invite-share) {
+    background: transparent;
+    border: 0;
+  }
+
+  @media (min-width: 860px) {
+    .panel-columns {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      column-gap: 1.5rem;
+      align-items: start;
+    }
+
+    .participants-list {
+      max-height: 430px;
+    }
+  }
+
+  /* Participantes: filas de papel sobre el fieltro. ----------- */
+
+  .participants-section {
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .section-head h3 {
+    color: var(--cream-100);
+  }
+
+  .refresh-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .participant-item {
+    padding: 0.4rem 0.5rem 0.4rem 0.55rem;
+    color: var(--ink-900);
+    background: linear-gradient(180deg, #fffaf0 0%, var(--cream-200) 100%);
+    border: 1px solid rgba(16, 24, 32, 0.2);
+    border-radius: var(--r-md);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  }
+
+  .participant-item :focus-visible {
+    outline-color: var(--focus-on-paper);
+  }
+
+  .participant-avatar {
+    color: var(--cream-100);
+    background: linear-gradient(145deg, var(--pine-500), var(--pine-700));
+    border-color: rgba(16, 24, 32, 0.22);
+  }
+
+  .participant-name {
+    color: var(--ink-900);
+  }
+
+  .participant-email {
+    color: rgba(16, 24, 32, 0.62);
+    font-family: var(--font-mono);
+  }
+
+  .delete-participant {
+    width: 44px;
+    height: 44px;
+    color: rgba(16, 24, 32, 0.55);
+  }
+
+  @media (hover: hover) {
+    .delete-participant:hover:not(:disabled) {
+      color: #7a1018;
+      background: rgba(179, 32, 46, 0.1);
+      border-color: rgba(179, 32, 46, 0.26);
+    }
+  }
+
+  .status-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 24px;
+    padding: 0.1rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--r-pill);
+    font-size: 0.64rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .status-pill.unconfirmed {
+    color: var(--amber-700);
+    background: rgba(242, 193, 78, 0.24);
+    border-color: rgba(138, 90, 0, 0.3);
+  }
+
+  .status-pill.confirmed {
+    color: var(--pine-700);
+    background: rgba(47, 122, 94, 0.14);
+    border-color: rgba(31, 90, 70, 0.3);
+  }
+
+  .status-pill.assigned {
+    color: var(--cranberry-700);
+    background: rgba(179, 32, 46, 0.12);
+    border-color: rgba(179, 32, 46, 0.3);
+  }
+
+  /* Overlays: tarjetas de papel con sello de lacre. ------------ */
+
+  .password-gate {
+    z-index: var(--z-overlay-backdrop);
+    background: rgba(6, 12, 20, 0.84);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .recovery-gate {
+    z-index: var(--z-overlay-nested);
+  }
+
+  .password-gate-card {
+    color: var(--ink-900);
+    background: linear-gradient(180deg, #fffaf0 0%, var(--cream-200) 100%);
+    border: 1px solid rgba(16, 24, 32, 0.2);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  }
+
+  .gate-mark {
+    color: var(--cream-100);
+    background:
+      radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.22), transparent 58%),
+      linear-gradient(145deg, var(--cranberry-600), var(--cranberry-700));
+    border: 1px dashed rgba(255, 246, 232, 0.5);
+    border-radius: 50%;
+  }
+
+  .password-gate-card h3 {
+    color: var(--ink-900);
+  }
+
+  .gate-copy {
+    color: rgba(16, 24, 32, 0.72);
+  }
+
+  .gate-link {
+    color: var(--cranberry-700);
+  }
+
+  .inline-error {
+    color: #7a1018;
+  }
+
+  .delete-confirm-btn {
+    color: var(--cream-100);
+    background: linear-gradient(180deg, var(--cranberry-600), var(--cranberry-700));
+    border-color: rgba(122, 16, 24, 0.5);
+  }
+
+  @media (hover: hover) {
+    .delete-confirm-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, var(--cranberry-700), #8f1a26);
+    }
+  }
+
+  /* Disparador: tarjeta de visita colgada. -------------------- */
+
+  .admin-trigger {
+    min-height: 44px;
+    padding: 0.4rem 0.75rem;
+    color: var(--ink-900);
+    background: linear-gradient(180deg, #fffaf0 0%, var(--cream-200) 100%);
+    border: 1px solid rgba(16, 24, 32, 0.3);
+    border-radius: var(--r-sm);
+    box-shadow: var(--shadow-paper);
+  }
+
+  .admin-trigger :global(svg) {
+    color: var(--cranberry-700);
+  }
+
+  @media (hover: hover) {
+    .admin-trigger:hover {
+      color: var(--ink-900);
+      background: linear-gradient(180deg, #fffdf8 0%, #f7ecd8 100%);
+      border-color: rgba(16, 24, 32, 0.55);
+    }
+  }
+
+  .close-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .code-input {
+    font-family: var(--font-mono);
+  }
+
+  .success-mark {
+    color: var(--cream-100);
+    background: linear-gradient(145deg, var(--pine-500), var(--pine-700));
+    border: 1px dashed rgba(255, 246, 232, 0.5);
+    border-radius: 50%;
+  }
+
+  @media (max-width: 420px) {
+    .admin-trigger {
+      width: 44px;
+      min-height: 44px;
     }
   }
 </style>

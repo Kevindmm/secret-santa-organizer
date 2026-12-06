@@ -378,6 +378,30 @@ h3 {
   border-color: rgba(138, 90, 0, 0.28);
 }
 
+.paper .btn-secondary {
+  color: var(--ink-900);
+  background: transparent;
+  border-color: var(--field-border);
+}
+
+@media (hover: hover) {
+  .paper .btn-secondary:hover:not(:disabled) {
+    background: rgba(16, 24, 32, 0.06);
+    border-color: rgba(16, 24, 32, 0.72);
+  }
+}
+
+.paper .btn-ghost {
+  color: rgba(16, 24, 32, 0.72);
+}
+
+@media (hover: hover) {
+  .paper .btn-ghost:hover:not(:disabled) {
+    color: var(--ink-900);
+    background: rgba(16, 24, 32, 0.06);
+  }
+}
+
 /* Pliegue de sobre: dos diagonales finas, nunca más de 24 px. */
 .envelope {
   position: relative;
