@@ -57,15 +57,20 @@
     clearTrail();
   }
 
+  function clearCanvas() {
+    if (!trailCanvas) return;
+    const ctx = trailCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+    ctx.restore();
+  }
+
   function clearTrail() {
     trailPoints = [];
     lastTrailSample = 0;
-    if (trailCanvas) {
-      const ctx = trailCanvas.getContext('2d');
-      if (ctx) {
-        ctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
-      }
-    }
+    clearCanvas();
   }
 
   function resizeTrailCanvas() {
@@ -101,7 +106,7 @@
     const ctx = trailCanvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+    clearCanvas();
 
     const cutoff = now - TRAIL_DURATION;
     while (trailPoints.length > 0 && trailPoints[0].time < cutoff) {
@@ -293,24 +298,27 @@
   });
 
   $effect(() => {
-    if (flightTl) {
-      if (paused) flightTl.pause();
-      else flightTl.play();
-    }
-    if (floatTl) {
-      if (paused) floatTl.pause();
-      else floatTl.play();
+    if (reducedMotion) {
+      flightTl?.pause();
+      floatTl?.pause();
+      clearTrail();
+      if (flightEl) gsap.set(flightEl, { clearProps: 'transform' });
+      if (artEl) gsap.set(artEl, { clearProps: 'transform' });
+    } else if (paused) {
+      flightTl?.pause();
+      floatTl?.pause();
+    } else {
+      flightTl?.play();
+      floatTl?.play();
     }
     if (paused || reducedMotion) {
       if (trailFrame !== null) {
         gsap.ticker.remove(updateTrailFromTick);
         trailFrame = null;
       }
-    } else {
-      if (trailFrame === null && flightTl) {
-        gsap.ticker.add(updateTrailFromTick);
-        trailFrame = 1;
-      }
+    } else if (trailFrame === null && flightTl) {
+      gsap.ticker.add(updateTrailFromTick);
+      trailFrame = 1;
     }
   });
 
