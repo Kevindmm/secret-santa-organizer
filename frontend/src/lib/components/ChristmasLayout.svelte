@@ -409,24 +409,25 @@
   .trail-7 { animation: twinkle-1 2.7s ease-in-out infinite 3.6s; }
 
   @keyframes santa-fly {
-    /* Camino tipo semicírculo: empieza abajo-izquierda,
-       sube hasta el centro y baja hacia abajo-derecha.
-       Los destinos usan calc(100vw - 120px) para que el trineo nunca se salga
-       por la derecha (120px cubre el ancho máximo del trineo). */
+    /* Arco suave: entra por arriba-izquierda, baja hacia el centro y vuelve
+       arriba al salir por la derecha. Siempre dentro de la pantalla:
+       - X va de -140px (fuera, entra) a calc(100vw - 140px) (borde derecho, dentro).
+       - Y va entre -2vh y +2vh desde top:10vh, así que nunca sale ni por arriba
+         ni por abajo. Empieza arriba (-2vh), baja (+2vh en el centro), termina arriba. */
     0% {
-      transform: translateX(-140px) translateY(4vh);
+      transform: translateX(-140px) translateY(-2vh);
     }
     25% {
-      transform: translateX(calc(25vw - 20px)) translateY(-6vh);
+      transform: translateX(calc(25vw - 70px)) translateY(0);
     }
     50% {
-      transform: translateX(calc(50vw - 60px)) translateY(-14vh); /* cima del arco */
+      transform: translateX(calc(50vw - 70px)) translateY(2vh);
     }
     75% {
-      transform: translateX(calc(75vw - 90px)) translateY(-6vh);
+      transform: translateX(calc(75vw - 70px)) translateY(0);
     }
     100% {
-      transform: translateX(calc(100vw - 140px)) translateY(4vh); /* termina abajo-derecha, dentro de pantalla */
+      transform: translateX(calc(100vw - 140px)) translateY(-2vh);
     }
   }
 
