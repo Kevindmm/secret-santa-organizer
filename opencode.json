@@ -1,0 +1,36 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": [
+    "@dietrichgebert/ponytail"
+  ],
+  "mcp": {
+    "servers": {
+      "typeui": {
+        "type": "remote",
+        "url": "https://mcp.typeui.sh"
+      },
+      "shadcn": {
+        "type": "local",
+        "command": ["npx", "shadcn@latest", "mcp"]
+      },
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "chrome-devtools-mcp@latest",
+          "--no-usage-statistics"
+        ]
+      },
+      "21st": {
+        "type": "remote",
+        "url": "https://21st.dev/api/mcp",
+        "oauth": false,
+        "headers": {
+          "x-api-key": "{env:TWENTY_FIRST_API_KEY}"
+        },
+        "disabled": true
+      }
+    }
+  }
+}

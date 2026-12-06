@@ -34,7 +34,7 @@ npm run dev
 
 - Backend tests use in-memory H2 and need no PostgreSQL. Rate limits are disabled in tests.
 - `docker compose up -d postgres` starts the local `secretsanta` database (`postgres`/`postgres`, port 5432).
-- Production safety: do NOT probe or test the deployed Render API. It has in-memory rate limits (5 game creations/hour per IP, etc.) and the user does manual production testing.
+- Production testing: you are authorized to probe and test the deployed Render API through the frontend (joins, draws, confirmations, password resets). Keep in mind the API has in-memory rate limits (5 game creations/hour per IP, etc.) and plan tests accordingly so they don't exhaust the budget. Prefer local tests first; only hit Render for the final production validation.
 - If `PUBLIC_API_URL` is unset, the frontend silently calls the deployed Render API (`src/lib/config.js`). For local work, copy `frontend/.env.example` to `frontend/.env` and set `PUBLIC_API_URL=http://localhost:8080`.
 
 ## Backend
