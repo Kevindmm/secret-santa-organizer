@@ -1,25 +1,46 @@
 <!-- frontend/src/lib/components/ChristmasLayout.svelte -->
-<script>
-  import { onMount } from 'svelte';
+<script lang="ts">
+  import type { Snippet } from 'svelte';
   import { Snowflake } from 'lucide-svelte';
-  import { translator } from '$lib/i18n/index.svelte.js';
+  import { t } from '$lib/i18n/index.svelte.js';
   import BackendStatus from './BackendStatus.svelte';
   import SantaPanel from './SantaPanel.svelte';
   import LanguageToggle from './LanguageToggle.svelte';
 
-  export let title = undefined;
-  export let wide = false;
+  interface Props {
+    /** Title shown in the header. Falls back to the app name. */
+    title?: string;
+    /** Wider main column, used by the home workspace. */
+    wide?: boolean;
+    children?: Snippet;
+  }
 
-  /**
-   * @typedef {{ id: number, left: number, top: number, size: number, duration: number, delay: number, opacity: number, drift: number, type: string }} Snowflake
-   */
+  let { title, wide = false, children }: Props = $props();
 
-  /** @type {Snowflake[]} */
-  let snowflakes = [];
+  interface SnowflakeParticle {
+    id: number;
+    left: number;
+    top: number;
+    size: number;
+    duration: number;
+    delay: number;
+    opacity: number;
+    drift: number;
+    type: string;
+  }
 
-  onMount(() => {
+  let snowflakes = $state<SnowflakeParticle[]>([]);
+
+  const SNOWFLAKE_TYPES = ['❄', '❅', '❆', '✦'];
+
+  function getRandomSnowflakeType(): string {
+    return SNOWFLAKE_TYPES[Math.floor(Math.random() * SNOWFLAKE_TYPES.length)];
+  }
+
+  $effect(() => {
     // Always render the snow. With reduced motion it stays still instead of
-    // disappearing, so the winter night remains part of the identity.
+    // disappearing, so the winter night remains part of the identity. Effects
+    // only run in the browser, so the server renders an empty sky.
     snowflakes = Array.from({ length: 18 }, (_, i) => ({
       id: i,
       left: Math.random() * 100,
@@ -33,14 +54,8 @@
     }));
   });
 
-  function getRandomSnowflakeType() {
-    const types = ['❄', '❅', '❆', '✦'];
-    return types[Math.floor(Math.random() * types.length)];
-  }
-
-  /** @param {CustomEvent<{ gameCode: string }>} event */
-  function handleAssignment(event) {
-    console.log('Amigos secretos asignados para:', event.detail.gameCode);
+  function handleAssignment(gameCode: string) {
+    console.log('Amigos secretos asignados para:', gameCode);
   }
 </script>
 
@@ -75,28 +90,28 @@
             <Snowflake size={18} strokeWidth={1.75} />
           </span>
           <span class="brand-copy">
-            <span class="brand-eyebrow">{$translator('app.brandEyebrow')}</span>
-            <span class="brand-title">{title ?? $translator('app.brandTitle')}</span>
+            <span class="brand-eyebrow">{t('app.brandEyebrow')}</span>
+            <span class="brand-title">{title ?? t('app.brandTitle')}</span>
           </span>
         </div>
 
         <div class="header-actions">
           <BackendStatus />
           <LanguageToggle />
-          <SantaPanel on:assigned={handleAssignment} />
+          <SantaPanel onAssigned={handleAssignment} />
         </div>
       </div>
     </header>
 
     <main class="app-main" class:wide>
-      <slot />
+      {@render children?.()}
     </main>
 
     <footer class="app-footer">
       <p>
-        {$translator('app.footer')}
+        {t('app.footer')}
         <span aria-hidden="true">·</span>
-        <a href="/privacidad">{$translator('privacy.footerLink')}</a>
+        <a href="/privacidad">{t('privacy.footerLink')}</a>
       </p>
     </footer>
   </div>

@@ -1,6 +1,6 @@
 <!-- frontend/src/lib/components/CreateGameForm.svelte -->
-<script>
-  import { onDestroy, onMount } from 'svelte';
+<script lang="ts">
+  import { untrack } from 'svelte';
   import {
     AlertCircle,
     ArrowRight,
@@ -15,41 +15,42 @@
     Stamp,
     Wallet
   } from 'lucide-svelte';
-  import { apiFetch } from '$lib/api';
+  import { gamesApi, type GameCreatedResponse } from '$lib/api';
   import InviteShare from '$lib/components/InviteShare.svelte';
-  import { copyText } from '$lib/invite.js';
-  import { getLocale, translator } from '$lib/i18n/index.svelte.js';
+  import { copyText } from '$lib/invite';
+  import { getLocale, t } from '$lib/i18n/index.svelte.js';
 
-  let gameName = '';
-  let maxPrice = 10;
-  let exchangeDate = '';
-  let minDate = '';
-  let adminPassword = '';
-  let ownerEmail = '';
-  let loading = false;
-  /** @type {{ key: string, params?: Record<string, string | number> } | null} */
-  let error = null;
-  /** @type {{ gameId: string } | null} */
-  let successData = null;
+  interface FormError {
+    key: string;
+    params?: Record<string, string | number>;
+  }
 
-  let copied = false;
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let copyTimer;
+  let gameName = $state('');
+  let maxPrice = $state(10);
+  let exchangeDate = $state('');
+  let minDate = $state('');
+  let adminPassword = $state('');
+  let ownerEmail = $state('');
+  let loading = $state(false);
+  let error = $state<FormError | null>(null);
+  let successData = $state<GameCreatedResponse | null>(null);
 
-  $: rangeProgress = (maxPrice / 50) * 100;
+  let copied = $state(false);
+  let copyTimer = $state.raw<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const rangeProgress = $derived((maxPrice / 50) * 100);
 
   /**
    * Local ISO date (YYYY-MM-DD), avoiding the UTC shift of toISOString.
-   * @param {Date} date
    */
-  function toIsoDate(date) {
+  function toIsoDate(date: Date): string {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
   }
 
-  function initDate() {
+  function initDate(): void {
     const today = new Date();
     // Default to today: it always belongs to the current year and never
     // proposes a date months away, which is confusing right after Christmas.
@@ -57,11 +58,19 @@
     minDate = toIsoDate(today);
   }
 
-  onMount(initDate);
+  $effect(() => {
+    // The date inputs live in the browser, so the default date is set once the
+    // component is on screen. Effects never run on the server.
+    initDate();
+  });
 
-  onDestroy(() => clearTimeout(copyTimer));
+  $effect(() => {
+    return () => {
+      untrack(() => clearTimeout(copyTimer));
+    };
+  });
 
-  async function createGame() {
+  async function createGame(): Promise<void> {
     if (!gameName.trim()) {
       error = { key: 'create.errorName' };
       return;
@@ -77,16 +86,12 @@
     error = null;
 
     try {
-      const response = await apiFetch('/api/games', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: gameName,
-          maxPrice: maxPrice,
-          exchangeDate: exchangeDate,
-          adminPassword: adminPassword,
-          ownerEmail: email
-        })
+      const response = await gamesApi.create({
+        name: gameName,
+        maxPrice,
+        exchangeDate,
+        adminPassword,
+        ownerEmail: email
       });
 
       if (!response.ok) {
@@ -100,9 +105,7 @@
         return;
       }
 
-      /** @type {{ gameId: string }} */
-      const data = await response.json();
-      successData = data;
+      successData = (await response.json()) as GameCreatedResponse;
       // Do not keep personal data or the password in memory after the game
       // has been created.
       adminPassword = '';
@@ -114,7 +117,7 @@
     }
   }
 
-  async function copyGameCode() {
+  async function copyGameCode(): Promise<void> {
     if (!successData?.gameId) return;
 
     const didCopy = await copyText(successData.gameId);
@@ -127,7 +130,7 @@
     }, 2200);
   }
 
-  function createAnother() {
+  function createAnother(): void {
     clearTimeout(copyTimer);
     copied = false;
     successData = null;
@@ -146,28 +149,28 @@
         <span class="success-mark" aria-hidden="true">
           <Stamp size={28} strokeWidth={1.8} />
         </span>
-        <p class="eyebrow">{$translator('create.successEyebrow')}</p>
-        <h2>{$translator('create.successTitle', { name: gameName })}</h2>
+        <p class="eyebrow">{t('create.successEyebrow')}</p>
+        <h2>{t('create.successTitle', { name: gameName })}</h2>
         <p class="success-lede">
-          {$translator('create.successLede')}
+          {t('create.successLede')}
         </p>
       </div>
 
       <div class="code-card">
-        <span class="code-label">{$translator('create.codeLabel')}</span>
+        <span class="code-label">{t('create.codeLabel')}</span>
         <strong class="code-value">{successData.gameId}</strong>
         <button
           type="button"
           class="btn btn-secondary copy-btn"
           class:is-copied={copied}
-          on:click={copyGameCode}
+          onclick={copyGameCode}
         >
           {#if copied}
             <Check size={17} aria-hidden="true" />
-            <span>{$translator('create.copied')}</span>
+            <span>{t('create.copied')}</span>
           {:else}
             <Copy size={17} aria-hidden="true" />
-            <span>{$translator('create.copyCode')}</span>
+            <span>{t('create.copyCode')}</span>
           {/if}
         </button>
       </div>
@@ -180,7 +183,7 @@
             <PencilLine size={16} />
           </span>
           <span class="detail-copy">
-            <span>{$translator('create.detailName')}</span>
+            <span>{t('create.detailName')}</span>
             <strong>{gameName}</strong>
           </span>
         </li>
@@ -189,7 +192,7 @@
             <Wallet size={16} />
           </span>
           <span class="detail-copy">
-            <span>{$translator('create.detailBudget')}</span>
+            <span>{t('create.detailBudget')}</span>
             <strong>{maxPrice} €</strong>
           </span>
         </li>
@@ -198,7 +201,7 @@
             <Calendar size={16} />
           </span>
           <span class="detail-copy">
-            <span>{$translator('create.detailDate')}</span>
+            <span>{t('create.detailDate')}</span>
             <strong>
               {new Date(`${exchangeDate}T00:00:00`).toLocaleDateString(
                 getLocale() === 'en' ? 'en-GB' : 'es-ES',
@@ -216,8 +219,8 @@
             <KeyRound size={16} />
           </span>
           <span class="detail-copy">
-            <span>{$translator('create.detailPassword')}</span>
-            <strong>{$translator('create.detailPasswordValue')}</strong>
+            <span>{t('create.detailPassword')}</span>
+            <strong>{t('create.detailPasswordValue')}</strong>
           </span>
         </li>
       </ul>
@@ -225,14 +228,14 @@
       <div class="next-step">
         <Mail size={18} aria-hidden="true" />
         <p>
-          <strong>{$translator('create.nextStepTitle')}</strong>
-          {$translator('create.nextStepBody')}
+          <strong>{t('create.nextStepTitle')}</strong>
+          {t('create.nextStepBody')}
         </p>
       </div>
 
-      <button type="button" class="btn btn-secondary btn-block secondary-btn" on:click={createAnother}>
+      <button type="button" class="btn btn-secondary btn-block secondary-btn" onclick={createAnother}>
         <Plus size={17} aria-hidden="true" />
-        {$translator('create.createAnother')}
+        {t('create.createAnother')}
       </button>
     </div>
   {:else}
@@ -241,21 +244,27 @@
         <Gift size={21} strokeWidth={1.8} />
       </span>
       <div>
-        <h2>{$translator('create.headerTitle')}</h2>
-        <p>{$translator('create.headerSubtitle')}</p>
+        <h2>{t('create.headerTitle')}</h2>
+        <p>{t('create.headerSubtitle')}</p>
       </div>
     </div>
 
     {#if error}
       <div class="alert alert-error form-error" role="alert">
         <AlertCircle size={17} aria-hidden="true" />
-        <span>{$translator(error.key, error.params)}</span>
+        <span>{t(error.key, error.params)}</span>
       </div>
     {/if}
 
-    <form class="form-body" on:submit|preventDefault={createGame}>
+    <form
+      class="form-body"
+      onsubmit={(event) => {
+        event.preventDefault();
+        createGame();
+      }}
+    >
       <div class="field">
-        <label class="field-label" for="gameName">{$translator('create.nameLabel')}</label>
+        <label class="field-label" for="gameName">{t('create.nameLabel')}</label>
         <div class="input-wrap">
           <PencilLine class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -263,19 +272,19 @@
             class="input"
             type="text"
             bind:value={gameName}
-            placeholder={$translator('create.namePlaceholder')}
+            placeholder={t('create.namePlaceholder')}
             required
             maxlength="50"
             autocomplete="off"
             disabled={loading}
           />
         </div>
-        <p class="field-hint">{$translator('create.nameHint')}</p>
+        <p class="field-hint">{t('create.nameHint')}</p>
       </div>
 
       <div class="field">
         <label class="field-label" for="maxPrice">
-          <span>{$translator('create.budgetLabel')}</span>
+          <span>{t('create.budgetLabel')}</span>
           <span class="budget-pill">{maxPrice} €</span>
         </label>
         <input
@@ -294,11 +303,11 @@
           <span>25 €</span>
           <span>50 €</span>
         </div>
-        <p class="field-hint">{$translator('create.budgetHint')}</p>
+        <p class="field-hint">{t('create.budgetHint')}</p>
       </div>
 
       <div class="field">
-        <label class="field-label" for="exchangeDate">{$translator('create.dateLabel')}</label>
+        <label class="field-label" for="exchangeDate">{t('create.dateLabel')}</label>
         <div class="input-wrap">
           <Calendar class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -314,7 +323,7 @@
       </div>
 
       <div class="field">
-        <label class="field-label" for="adminPassword">{$translator('create.passwordLabel')}</label>
+        <label class="field-label" for="adminPassword">{t('create.passwordLabel')}</label>
         <div class="input-wrap">
           <KeyRound class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -322,7 +331,7 @@
             class="input"
             type="password"
             bind:value={adminPassword}
-            placeholder={$translator('create.passwordPlaceholder')}
+            placeholder={t('create.passwordPlaceholder')}
             required
             minlength="6"
             maxlength="128"
@@ -331,12 +340,12 @@
           />
         </div>
         <p class="field-hint">
-          {$translator('create.passwordHint')}
+          {t('create.passwordHint')}
         </p>
       </div>
 
       <div class="field">
-        <label class="field-label" for="ownerEmail">{$translator('create.ownerEmailLabel')}</label>
+        <label class="field-label" for="ownerEmail">{t('create.ownerEmailLabel')}</label>
         <div class="input-wrap">
           <Mail class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -344,7 +353,7 @@
             class="input"
             type="email"
             bind:value={ownerEmail}
-            placeholder={$translator('create.ownerEmailPlaceholder')}
+            placeholder={t('create.ownerEmailPlaceholder')}
             required
             maxlength="255"
             autocomplete="email"
@@ -352,8 +361,8 @@
           />
         </div>
         <p class="field-hint">
-          {$translator('create.ownerEmailHint')}
-          <a class="privacy-link" href="/privacidad">{$translator('privacy.linkLabel')}</a>
+          {t('create.ownerEmailHint')}
+          <a class="privacy-link" href="/privacidad">{t('privacy.linkLabel')}</a>
         </p>
       </div>
 
@@ -367,14 +376,14 @@
       >
         {#if loading}
           <span class="spinner" aria-hidden="true"></span>
-          <span>{$translator('create.submitting')}</span>
+          <span>{t('create.submitting')}</span>
         {:else}
-          <span>{$translator('create.submit')}</span>
+          <span>{t('create.submit')}</span>
           <ArrowRight size={18} aria-hidden="true" />
         {/if}
       </button>
 
-      <p class="form-note">{$translator('create.formNote')}</p>
+      <p class="form-note">{t('create.formNote')}</p>
     </form>
   {/if}
 </div>

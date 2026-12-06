@@ -1,6 +1,5 @@
 <!-- frontend/src/routes/recuperar/+page.svelte -->
-<script>
-  import { onMount } from 'svelte';
+<script lang="ts">
   import {
     AlertCircle,
     ArrowLeft,
@@ -9,7 +8,7 @@
     LockKeyhole
   } from 'lucide-svelte';
   import ChristmasLayout from '$lib/components/ChristmasLayout.svelte';
-  import { apiFetch } from '$lib/api';
+  import { passwordResetApi } from '$lib/api';
   import { t } from '$lib/i18n/index.svelte.js';
 
   /**
@@ -20,17 +19,24 @@
    * throttled -> too many attempts from this connection
    * network -> the API could not be reached
    * missing -> the link was opened without a token
-   * @type {'loading' | 'form' | 'success' | 'invalid' | 'throttled' | 'network' | 'missing'}
    */
-  let state = 'loading';
-  let token = '';
-  let password = '';
-  let confirmation = '';
-  /** @type {string | null} */
-  let formError = null;
-  let submitting = false;
+  type ResetState =
+    | 'loading'
+    | 'form'
+    | 'success'
+    | 'invalid'
+    | 'throttled'
+    | 'network'
+    | 'missing';
 
-  onMount(() => {
+  let viewState = $state<ResetState>('loading');
+  let token = $state('');
+  let password = $state('');
+  let confirmation = $state('');
+  let formError = $state<string | null>(null);
+  let submitting = $state(false);
+
+  $effect(() => {
     // The reset link uses the fragment (#token=...) so the secret never
     // reaches server logs. Keep the query fallback for older links.
     const hash = window.location.hash.startsWith('#')
@@ -40,10 +46,10 @@
     const queryToken =
       new URLSearchParams(window.location.search).get('token')?.trim() || '';
     token = hashToken || queryToken;
-    state = token ? 'form' : 'missing';
+    viewState = token ? 'form' : 'missing';
   });
 
-  async function submit() {
+  async function submit(): Promise<void> {
     if (submitting) return;
 
     if (password.length < 6) {
@@ -59,26 +65,22 @@
     formError = null;
 
     try {
-      const response = await apiFetch('/api/password-reset/confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, newPassword: password })
-      });
+      const response = await passwordResetApi.confirm({ token, newPassword: password });
 
       if (response.ok) {
-        state = 'success';
+        viewState = 'success';
         password = '';
         confirmation = '';
         return;
       }
 
       if (response.status === 429) {
-        state = 'throttled';
+        viewState = 'throttled';
       } else {
-        state = 'invalid';
+        viewState = 'invalid';
       }
     } catch {
-      state = 'network';
+      viewState = 'network';
     } finally {
       submitting = false;
     }
@@ -94,12 +96,12 @@
 <ChristmasLayout title={t('reset.layoutTitle')}>
   <section class="reset-wrap">
     <div class="reset-card glass-card" aria-live="polite">
-      {#if state === 'loading'}
+      {#if viewState === 'loading'}
         <div class="state">
           <span class="spinner state-spinner" aria-hidden="true"></span>
           <h1>{t('reset.loadingTitle')}</h1>
         </div>
-      {:else if state === 'form'}
+      {:else if viewState === 'form'}
         <div class="state">
           <span class="state-mark success" aria-hidden="true">
             <LockKeyhole size={30} strokeWidth={2.2} />
@@ -108,7 +110,7 @@
           <h1>{t('reset.title')}</h1>
           <p class="state-lede">{t('reset.subtitle')}</p>
 
-          <form class="reset-form" on:submit|preventDefault={submit}>
+          <form class="reset-form" onsubmit={(event) => { event.preventDefault(); void submit(); }}>
             <div class="field">
               <label class="field-label" for="newPassword">{t('reset.passwordLabel')}</label>
               <div class="input-wrap">
@@ -118,7 +120,7 @@
                   class="input"
                   type="password"
                   bind:value={password}
-                  on:input={() => (formError = null)}
+                  oninput={() => (formError = null)}
                   placeholder={t('reset.passwordPlaceholder')}
                   required
                   minlength="6"
@@ -138,7 +140,7 @@
                   class="input"
                   type="password"
                   bind:value={confirmation}
-                  on:input={() => (formError = null)}
+                  oninput={() => (formError = null)}
                   placeholder={t('reset.confirmPlaceholder')}
                   required
                   minlength="6"
@@ -164,7 +166,7 @@
             </button>
           </form>
         </div>
-      {:else if state === 'success'}
+      {:else if viewState === 'success'}
         <div class="state">
           <span class="state-mark success" aria-hidden="true">
             <Check size={30} strokeWidth={2.2} />
@@ -183,15 +185,15 @@
             <AlertCircle size={30} strokeWidth={2.2} />
           </span>
 
-          {#if state === 'throttled'}
+          {#if viewState === 'throttled'}
             <p class="eyebrow">{t('reset.throttledEyebrow')}</p>
             <h1>{t('reset.throttledTitle')}</h1>
             <p class="state-lede">{t('reset.throttledBody')}</p>
-          {:else if state === 'network'}
+          {:else if viewState === 'network'}
             <p class="eyebrow">{t('reset.networkEyebrow')}</p>
             <h1>{t('reset.networkTitle')}</h1>
             <p class="state-lede">{t('reset.networkBody')}</p>
-          {:else if state === 'missing'}
+          {:else if viewState === 'missing'}
             <p class="eyebrow">{t('reset.missingEyebrow')}</p>
             <h1>{t('reset.missingTitle')}</h1>
             <p class="state-lede">{t('reset.missingBody')}</p>

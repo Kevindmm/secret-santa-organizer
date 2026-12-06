@@ -1,5 +1,5 @@
 <!-- frontend/src/lib/components/JoinGameForm.svelte -->
-<script>
+<script lang="ts">
   import { tick } from 'svelte';
   import {
     AlertCircle,
@@ -13,50 +13,57 @@
     User,
     UserPlus
   } from 'lucide-svelte';
-  import { apiFetch } from '$lib/api';
-  import { translator } from '$lib/i18n/index.svelte.js';
+  import { apiJsonOrNull, gamesApi, type JoinResult } from '$lib/api';
+  import { t } from '$lib/i18n/index.svelte.js';
 
-  /** Game code prefilled from an invitation link (`#codigo=...`). */
-  export let initialCode = '';
+  interface Props {
+    /** Game code prefilled from an invitation link (`#codigo=...`). */
+    initialCode?: string;
+  }
+
+  interface FormError {
+    key: string;
+    params?: Record<string, string | number>;
+  }
+
+  let { initialCode = '' }: Props = $props();
 
   // State
-  let gameCode = '';
-  let participantName = '';
-  let participantEmail = '';
-  let participantWishlist = '';
-  let loading = false;
-  /** @type {{ key: string, params?: Record<string, string | number> } | null} */
-  let error = null;
+  let gameCode = $state('');
+  let participantName = $state('');
+  let participantEmail = $state('');
+  let participantWishlist = $state('');
+  let loading = $state(false);
+  let error = $state<FormError | null>(null);
   /**
    * Result reported by the API. The participant only enters the draw after
    * opening the confirmation link, so "joined" is no longer a single state.
-   * @type {'CONFIRMATION_SENT' | 'ALREADY_PENDING' | 'EMAIL_FAILED' | null}
    */
-  let outcome = null;
+  let outcome = $state<JoinResult['outcome'] | null>(null);
 
   // Auto-uppercase game code
-  $: formattedGameCode = gameCode.toUpperCase();
+  const formattedGameCode = $derived(gameCode.toUpperCase());
 
-  /** @type {HTMLInputElement | null} */
-  let nameInput = null;
-  let appliedInitialCode = '';
+  let nameInput = $state.raw<HTMLInputElement | null>(null);
+  let appliedInitialCode = $state('');
 
   // An invite link carries the code in the URL hash. Prefill it once and move
   // the focus to the name field so the invitee only has to add their details.
-  $: if (initialCode && initialCode !== appliedInitialCode) {
-    appliedInitialCode = initialCode;
-    applyInitialCode(initialCode);
-  }
+  $effect(() => {
+    if (initialCode && initialCode !== appliedInitialCode) {
+      appliedInitialCode = initialCode;
+      void applyInitialCode(initialCode);
+    }
+  });
 
-  /** @param {string} code */
-  async function applyInitialCode(code) {
+  async function applyInitialCode(code: string): Promise<void> {
     gameCode = code;
     await tick();
     nameInput?.focus();
   }
 
   // API call to join game
-  async function joinGame() {
+  async function joinGame(): Promise<void> {
     // Validation
     if (!gameCode.trim()) {
       error = { key: 'join.errorGameCode' };
@@ -75,14 +82,10 @@
     error = null;
 
     try {
-      const response = await apiFetch(`/api/games/${formattedGameCode}/participants`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: participantName,
-          email: participantEmail,
-          wishList: participantWishlist
-        })
+      const response = await gamesApi.join(formattedGameCode, {
+        name: participantName,
+        email: participantEmail,
+        wishList: participantWishlist
       });
 
       if (!response.ok) {
@@ -98,7 +101,7 @@
         return;
       }
 
-      const data = await response.json().catch(() => null);
+      const data = await apiJsonOrNull<JoinResult>(response);
       // EMAIL_FAILED also answers 200: the row exists but no link was sent.
       outcome = data?.outcome || 'CONFIRMATION_SENT';
     } catch {
@@ -110,19 +113,18 @@
 
   // Retry after a delivery failure. The backend applies no cooldown when the
   // previous attempt never reached Brevo, so an immediate retry is allowed.
-  function retryConfirmation() {
+  function retryConfirmation(): void {
     outcome = null;
-    joinGame();
+    void joinGame();
   }
 
   // Simple email validation
-  /** @param {string} email */
-  function isValidEmail(email) {
+  function isValidEmail(email: string): boolean {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   }
 
   // Reset form
-  function joinAnother() {
+  function joinAnother(): void {
     outcome = null;
     error = null;
     gameCode = '';
@@ -145,22 +147,22 @@
         </span>
 
         {#if outcome === 'EMAIL_FAILED'}
-          <p class="eyebrow warning-text">{$translator('join.emailFailedEyebrow')}</p>
-          <h2>{$translator('join.emailFailedTitle')}</h2>
+          <p class="eyebrow warning-text">{t('join.emailFailedEyebrow')}</p>
+          <h2>{t('join.emailFailedTitle')}</h2>
           <p class="success-lede">
-            {$translator('join.emailFailedLedeBefore')}<strong>{participantEmail}</strong>{$translator('join.emailFailedLedeAfter')}
+            {t('join.emailFailedLedeBefore')}<strong>{participantEmail}</strong>{t('join.emailFailedLedeAfter')}
           </p>
         {:else if outcome === 'ALREADY_PENDING'}
-          <p class="eyebrow">{$translator('join.alreadyPendingEyebrow')}</p>
-          <h2>{$translator('join.alreadyPendingTitle', { name: participantName })}</h2>
+          <p class="eyebrow">{t('join.alreadyPendingEyebrow')}</p>
+          <h2>{t('join.alreadyPendingTitle', { name: participantName })}</h2>
           <p class="success-lede">
-            {$translator('join.alreadyPendingLedeBefore')}<strong>{participantEmail}</strong>{$translator('join.alreadyPendingLedeAfter')}
+            {t('join.alreadyPendingLedeBefore')}<strong>{participantEmail}</strong>{t('join.alreadyPendingLedeAfter')}
           </p>
         {:else}
-          <p class="eyebrow">{$translator('join.confirmEyebrow')}</p>
-          <h2>{$translator('join.confirmTitle', { name: participantName })}</h2>
+          <p class="eyebrow">{t('join.confirmEyebrow')}</p>
+          <h2>{t('join.confirmTitle', { name: participantName })}</h2>
           <p class="success-lede">
-            {$translator('join.confirmLedeBefore')}<strong>{participantEmail}</strong>{$translator('join.confirmLedeAfter')}
+            {t('join.confirmLedeBefore')}<strong>{participantEmail}</strong>{t('join.confirmLedeAfter')}
           </p>
         {/if}
 
@@ -180,30 +182,30 @@
         <div class="info-card warning-card">
           <h3>
             <AlertCircle size={17} aria-hidden="true" />
-            {$translator('join.emailFailedHelpTitle')}
+            {t('join.emailFailedHelpTitle')}
           </h3>
           <p class="warning-copy">
-            {$translator('join.emailFailedHelpBody')}
+            {t('join.emailFailedHelpBody')}
           </p>
         </div>
       {:else}
         <div class="info-card">
           <h3>
             <Mail size={17} aria-hidden="true" />
-            {$translator('join.whatNowTitle')}
+            {t('join.whatNowTitle')}
           </h3>
           <ol>
             <li>
               <span aria-hidden="true">1</span>
-              {$translator('join.whatNow1')}
+              {t('join.whatNow1')}
             </li>
             <li>
               <span aria-hidden="true">2</span>
-              {$translator('join.whatNow2')}
+              {t('join.whatNow2')}
             </li>
             <li>
               <span aria-hidden="true">3</span>
-              {$translator('join.whatNow3')}
+              {t('join.whatNow3')}
             </li>
           </ol>
         </div>
@@ -211,8 +213,8 @@
         <div class="next-step">
           <Sparkles size={18} aria-hidden="true" />
           <p>
-            <strong>{$translator('join.noConfirmTitle')}</strong>
-            {$translator('join.noConfirmBody')}
+            <strong>{t('join.noConfirmTitle')}</strong>
+            {t('join.noConfirmBody')}
           </p>
         </div>
       {/if}
@@ -222,30 +224,30 @@
           <button
             type="button"
             class="btn btn-primary btn-block"
-            on:click={retryConfirmation}
+            onclick={retryConfirmation}
             disabled={loading}
           >
             {#if loading}
               <span class="spinner" aria-hidden="true"></span>
-              {$translator('join.retrying')}
+              {t('join.retrying')}
             {:else}
               <RefreshCw size={17} aria-hidden="true" />
-              {$translator('join.resend')}
+              {t('join.resend')}
             {/if}
           </button>
-          <button type="button" class="btn btn-secondary btn-block secondary-btn" on:click={joinAnother}>
+          <button type="button" class="btn btn-secondary btn-block secondary-btn" onclick={joinAnother}>
             <UserPlus size={17} aria-hidden="true" />
-            {$translator('join.tryAnotherEmail')}
+            {t('join.tryAnotherEmail')}
           </button>
         </div>
       {:else}
         <button
           type="button"
           class="btn btn-secondary btn-block secondary-btn"
-          on:click={joinAnother}
+          onclick={joinAnother}
         >
           <UserPlus size={17} aria-hidden="true" />
-          {$translator('join.joinAnother')}
+          {t('join.joinAnother')}
         </button>
       {/if}
     </div>
@@ -255,21 +257,21 @@
         <Link2 size={21} strokeWidth={1.8} />
       </span>
       <div>
-        <h2>{$translator('join.headerTitle')}</h2>
-        <p>{$translator('join.headerSubtitle')}</p>
+        <h2>{t('join.headerTitle')}</h2>
+        <p>{t('join.headerSubtitle')}</p>
       </div>
     </div>
 
     {#if error}
       <div class="alert alert-error form-error" role="alert">
         <AlertCircle size={17} aria-hidden="true" />
-        <span>{$translator(error.key, error.params)}</span>
+        <span>{t(error.key, error.params)}</span>
       </div>
     {/if}
 
-    <form class="form-body" on:submit|preventDefault={joinGame}>
+    <form class="form-body" onsubmit={(event) => { event.preventDefault(); joinGame(); }}>
       <div class="field">
-        <label class="field-label" for="gameCode">{$translator('join.gameCodeLabel')}</label>
+        <label class="field-label" for="gameCode">{t('join.gameCodeLabel')}</label>
         <div class="input-wrap">
           <KeyRound class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -277,7 +279,7 @@
             class="input code-input"
             type="text"
             bind:value={gameCode}
-            placeholder={$translator('join.gameCodePlaceholder')}
+            placeholder={t('join.gameCodePlaceholder')}
             required
             maxlength="8"
             autocomplete="off"
@@ -288,15 +290,15 @@
         </div>
         {#if gameCode.trim()}
           <p class="field-hint code-hint">
-            <span>{$translator('join.codeHintJoinedBefore')}<strong>{formattedGameCode}</strong>{$translator('join.codeHintJoinedAfter')}</span>
+            <span>{t('join.codeHintJoinedBefore')}<strong>{formattedGameCode}</strong>{t('join.codeHintJoinedAfter')}</span>
           </p>
         {:else}
-          <p class="field-hint">{$translator('join.codeHintMissing')}</p>
+          <p class="field-hint">{t('join.codeHintMissing')}</p>
         {/if}
       </div>
 
       <div class="field">
-        <label class="field-label" for="participantName">{$translator('join.nameLabel')}</label>
+        <label class="field-label" for="participantName">{t('join.nameLabel')}</label>
         <div class="input-wrap">
           <User class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -305,7 +307,7 @@
             type="text"
             bind:value={participantName}
             bind:this={nameInput}
-            placeholder={$translator('join.namePlaceholder')}
+            placeholder={t('join.namePlaceholder')}
             required
             maxlength="50"
             autocomplete="name"
@@ -315,7 +317,7 @@
       </div>
 
       <div class="field">
-        <label class="field-label" for="participantEmail">{$translator('join.emailLabel')}</label>
+        <label class="field-label" for="participantEmail">{t('join.emailLabel')}</label>
         <div class="input-wrap">
           <Mail class="input-icon" size={18} aria-hidden="true" />
           <input
@@ -323,7 +325,7 @@
             class="input"
             type="email"
             bind:value={participantEmail}
-            placeholder={$translator('join.emailPlaceholder')}
+            placeholder={t('join.emailPlaceholder')}
             required
             autocomplete="email"
             inputmode="email"
@@ -331,27 +333,27 @@
           />
         </div>
         <p class="field-hint">
-          {$translator('join.emailHint')}
-          <a class="privacy-link" href="/privacidad">{$translator('privacy.linkLabel')}</a>
+          {t('join.emailHint')}
+          <a class="privacy-link" href="/privacidad">{t('privacy.linkLabel')}</a>
         </p>
       </div>
 
       <div class="field">
         <label class="field-label" for="participantWishlist">
-          <span>{$translator('join.wishlistLabel')}</span>
-          <span class="optional-tag">{$translator('join.optional')}</span>
+          <span>{t('join.wishlistLabel')}</span>
+          <span class="optional-tag">{t('join.optional')}</span>
         </label>
         <textarea
           id="participantWishlist"
           class="input"
           bind:value={participantWishlist}
-          placeholder={$translator('join.wishlistPlaceholder')}
+          placeholder={t('join.wishlistPlaceholder')}
           rows="4"
           maxlength="200"
           disabled={loading}
         ></textarea>
         <div class="field-foot">
-          <p class="field-hint">{$translator('join.wishlistHint')}</p>
+          <p class="field-hint">{t('join.wishlistHint')}</p>
           <span class="char-count">{participantWishlist.length}/200</span>
         </div>
       </div>
@@ -366,15 +368,15 @@
       >
         {#if loading}
           <span class="spinner" aria-hidden="true"></span>
-          <span>{$translator('join.submitting')}</span>
+          <span>{t('join.submitting')}</span>
         {:else}
-          <span>{$translator('join.submit')}</span>
+          <span>{t('join.submit')}</span>
           <ArrowRight size={18} aria-hidden="true" />
         {/if}
       </button>
 
       <p class="form-note">
-        {$translator('join.formNote')}
+        {t('join.formNote')}
       </p>
     </form>
   {/if}

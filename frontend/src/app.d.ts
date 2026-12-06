@@ -4,7 +4,7 @@ declare global {
 	namespace App {
 		// interface Error {}
 		interface Locals {
-			locale: import('$lib/i18n/locale.js').Locale;
+			locale: import('$lib/i18n/locale').Locale;
 		}
 		// interface PageData {}
 		// interface PageState {}

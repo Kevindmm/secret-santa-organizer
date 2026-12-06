@@ -1,5 +1,5 @@
 <!-- frontend/src/routes/privacidad/+page.svelte -->
-<script>
+<script lang="ts">
   import { ArrowLeft, ShieldCheck } from 'lucide-svelte';
   import ChristmasLayout from '$lib/components/ChristmasLayout.svelte';
   import { t } from '$lib/i18n/index.svelte.js';

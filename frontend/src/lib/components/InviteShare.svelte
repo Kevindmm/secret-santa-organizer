@@ -1,38 +1,35 @@
 <!-- frontend/src/lib/components/InviteShare.svelte -->
-<script>
-  import { onDestroy } from 'svelte';
+<script lang="ts">
+  import { untrack } from 'svelte';
   import { Check, Copy, MessageCircle, Share2 } from 'lucide-svelte';
-  import { translator } from '$lib/i18n/index.svelte.js';
-  import {
-    buildInviteUrl,
-    buildWhatsAppUrl,
-    copyText,
-    normalizeGameCode
-  } from '$lib/invite.js';
+  import { t } from '$lib/i18n/index.svelte.js';
+  import { buildInviteUrl, buildWhatsAppUrl, copyText, normalizeGameCode } from '$lib/invite';
 
-  /** @type {string} */
-  export let code = '';
-  /** Optional exchange name used in the WhatsApp message. */
-  /** @type {string} */
-  export let gameName = '';
+  interface Props {
+    /** Game code that travels in the invite link. */
+    code?: string;
+    /** Optional exchange name used in the WhatsApp message. */
+    gameName?: string;
+  }
 
-  let copied = false;
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let copyTimer;
+  let { code = '', gameName = '' }: Props = $props();
 
-  $: normalizedCode = normalizeGameCode(code);
+  let copied = $state(false);
+  let copyTimer = $state.raw<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const normalizedCode = $derived(normalizeGameCode(code));
 
   function shareOnWhatsApp() {
     if (!normalizedCode) return;
 
     const url = buildInviteUrl(normalizedCode);
     const text = gameName.trim()
-      ? $translator('share.whatsappMessageNamed', {
+      ? t('share.whatsappMessageNamed', {
           name: gameName.trim(),
           code: normalizedCode,
           url
         })
-      : $translator('share.whatsappMessage', {
+      : t('share.whatsappMessage', {
           code: normalizedCode,
           url
         });
@@ -53,7 +50,11 @@
     }, 2200);
   }
 
-  onDestroy(() => clearTimeout(copyTimer));
+  $effect(() => {
+    return () => {
+      untrack(() => clearTimeout(copyTimer));
+    };
+  });
 </script>
 
 <div class="invite-share">
@@ -62,8 +63,8 @@
       <Share2 size={16} strokeWidth={1.9} />
     </span>
     <div>
-      <strong>{$translator('share.title')}</strong>
-      <p>{$translator('share.body')}</p>
+      <strong>{t('share.title')}</strong>
+      <p>{t('share.body')}</p>
     </div>
   </div>
 
@@ -71,27 +72,27 @@
     <button
       type="button"
       class="btn share-btn whatsapp-btn"
-      on:click={shareOnWhatsApp}
+      onclick={shareOnWhatsApp}
       disabled={!normalizedCode}
     >
       <MessageCircle size={17} aria-hidden="true" />
-      <span>{$translator('share.whatsapp')}</span>
+      <span>{t('share.whatsapp')}</span>
     </button>
 
     <button
       type="button"
       class="btn share-btn copy-link-btn"
       class:is-copied={copied}
-      on:click={copyInviteLink}
+      onclick={copyInviteLink}
       disabled={!normalizedCode}
       aria-live="polite"
     >
       {#if copied}
         <Check size={17} aria-hidden="true" />
-        <span>{$translator('share.copied')}</span>
+        <span>{t('share.copied')}</span>
       {:else}
         <Copy size={17} aria-hidden="true" />
-        <span>{$translator('share.copyLink')}</span>
+        <span>{t('share.copyLink')}</span>
       {/if}
     </button>
   </div>

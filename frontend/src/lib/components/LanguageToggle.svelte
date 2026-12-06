@@ -1,16 +1,15 @@
 <!-- frontend/src/lib/components/LanguageToggle.svelte -->
-<script>
-  import { getLocale, setLocale, t } from '$lib/i18n/index.svelte.js';
+<script lang="ts">
+  import { getLocale, setLocale, t, type Locale } from '$lib/i18n/index.svelte.js';
 
-  const options = /** @type {{ id: 'en' | 'es', label: string, name: string }[]} */ ([
+  const options: { id: Locale; label: string; name: string }[] = [
     { id: 'en', label: 'EN', name: 'English' },
     { id: 'es', label: 'ES', name: 'Español' }
-  ]);
+  ];
 
   const current = $derived(getLocale());
 
-  /** @param {'en' | 'es'} locale */
-  function select(locale) {
+  function select(locale: Locale) {
     if (locale !== current) setLocale(locale);
   }
 </script>

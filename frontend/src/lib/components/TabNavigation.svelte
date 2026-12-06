@@ -1,33 +1,35 @@
 <!-- frontend/src/lib/components/TabNavigation.svelte -->
-<script>
-  import { createEventDispatcher } from 'svelte';
+<script lang="ts">
   import { Gift, Link2 } from 'lucide-svelte';
-  import { translator } from '$lib/i18n/index.svelte.js';
+  import { t } from '$lib/i18n/index.svelte.js';
+  import type { TabId } from '$lib/tabs';
 
-  // Export current active tab
-  export let activeTab = 'join';
+  interface Props {
+    /** Currently visible tab. Two-way bindable from the parent. */
+    activeTab?: TabId;
+    /** Called whenever the person picks another tab. */
+    onTabChange?: (tab: TabId) => void;
+  }
 
-  const dispatch = createEventDispatcher();
+  let { activeTab = $bindable<TabId>('join'), onTabChange }: Props = $props();
 
   const tabs = [
     { id: 'join', labelKey: 'tabs.join', icon: Link2 },
     { id: 'create', labelKey: 'tabs.create', icon: Gift }
-  ];
+  ] as const;
 
-  /** @param {string} tabId */
-  function selectTab(tabId) {
+  function selectTab(tabId: TabId) {
     activeTab = tabId;
-    dispatch('tabchange', { tab: tabId });
+    onTabChange?.(tabId);
   }
 
-  /** @param {KeyboardEvent} event */
-  function handleKeydown(event) {
+  function handleKeydown(event: KeyboardEvent) {
     const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
 
-    const list = /** @type {HTMLElement} */ (event.currentTarget);
-    const buttons = Array.from(list.querySelectorAll('[role="tab"]'));
-    const current = buttons.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+    const list = event.currentTarget as HTMLElement;
+    const buttons = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]'));
+    const current = buttons.indexOf(document.activeElement as HTMLElement);
     if (current === -1) return;
 
     let next = current;
@@ -37,8 +39,8 @@
     if (event.key === 'End') next = buttons.length - 1;
 
     event.preventDefault();
-    const button = /** @type {HTMLElement} */ (buttons[next]);
-    selectTab(button.dataset.tab ?? 'join');
+    const button = buttons[next];
+    selectTab((button.dataset.tab as TabId | undefined) ?? 'join');
     button.focus();
   }
 </script>
@@ -46,12 +48,13 @@
 <div
   class="tab-navigation"
   role="tablist"
-  aria-label={$translator('tabs.aria')}
+  aria-label={t('tabs.aria')}
   aria-orientation="horizontal"
   tabindex="-1"
-  on:keydown={handleKeydown}
+  onkeydown={handleKeydown}
 >
   {#each tabs as tab (tab.id)}
+    {@const Icon = tab.icon}
     <button
       type="button"
       role="tab"
@@ -61,10 +64,10 @@
       aria-selected={activeTab === tab.id}
       aria-controls="tab-content"
       tabindex={activeTab === tab.id ? 0 : -1}
-      on:click={() => selectTab(tab.id)}
+      onclick={() => selectTab(tab.id)}
     >
-      <svelte:component this={tab.icon} size={18} strokeWidth={1.9} aria-hidden="true" />
-      <span class="label">{$translator(tab.labelKey)}</span>
+      <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
+      <span class="label">{t(tab.labelKey)}</span>
     </button>
   {/each}
 </div>

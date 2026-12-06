@@ -1,17 +1,17 @@
 <!-- frontend/src/routes/+page.svelte -->
-<script>
-  import { onMount } from 'svelte';
+<script lang="ts">
   import { Mail, Shuffle, Sparkles, Users } from 'lucide-svelte';
   import ChristmasLayout from '$lib/components/ChristmasLayout.svelte';
   import TabNavigation from '$lib/components/TabNavigation.svelte';
   import CreateGameForm from '$lib/components/CreateGameForm.svelte';
   import JoinGameForm from '$lib/components/JoinGameForm.svelte';
-  import { readGameCodeFromHash } from '$lib/invite.js';
+  import { readGameCodeFromHash } from '$lib/invite';
   import { t } from '$lib/i18n/index.svelte.js';
+  import type { TabId } from '$lib/tabs';
 
-  let activeTab = 'join';
-  let joinCode = '';
-  let hasInviteCode = false;
+  let activeTab = $state<TabId>('join');
+  let joinCode = $state('');
+  let hasInviteCode = $state(false);
 
   const howSteps = [
     { index: '01', title: 'home.how.step1.title', body: 'home.how.step1.body' },
@@ -20,7 +20,9 @@
     { index: '04', title: 'home.how.step4.title', body: 'home.how.step4.body' }
   ];
 
-  onMount(() => {
+  // An invite link carries the code in the URL hash. Effects only run in the
+  // browser, so the server renders the plain workspace.
+  $effect(() => {
     const code = readGameCodeFromHash(window.location.hash);
     if (code) {
       joinCode = code;
@@ -28,11 +30,6 @@
       activeTab = 'join';
     }
   });
-
-  /** @param {CustomEvent<{ tab: string }>} event */
-  function handleTabChange(event) {
-    activeTab = event.detail.tab;
-  }
 </script>
 
 <ChristmasLayout wide>
@@ -60,7 +57,7 @@
     </section>
 
     <section class="workspace" aria-label={t('home.workspaceAria')}>
-      <TabNavigation bind:activeTab on:tabchange={handleTabChange} />
+      <TabNavigation bind:activeTab />
 
       <div
         id="tab-content"

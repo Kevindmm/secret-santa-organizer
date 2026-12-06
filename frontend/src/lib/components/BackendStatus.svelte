@@ -1,7 +1,9 @@
-<script>
-  import { onMount } from 'svelte';
+<script lang="ts">
+  import { untrack } from 'svelte';
   import { API_URL } from '$lib/config';
   import { t } from '$lib/i18n/index.svelte.js';
+
+  type Status = 'up' | 'down';
 
   const TIMEOUT_MS = 15000;
   const DOWN_RETRY_MS = 4000;
@@ -11,26 +13,22 @@
   // 'down' = no HTTP response (service asleep or starting).
   // 'up' = the process answers. The liveness probe never touches the database,
   // so the page does not spend a database round trip before it can render.
-  let status = $state('down');
+  let status = $state<Status>('down');
   let visible = $state(true);
   let slow = $state(false);
 
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let retryTimer;
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let hideTimer;
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let slowTimer;
-  /** @type {AbortController | undefined} */
-  let controller;
+  let retryTimer = $state.raw<ReturnType<typeof setTimeout> | undefined>(undefined);
+  let hideTimer = $state.raw<ReturnType<typeof setTimeout> | undefined>(undefined);
+  let slowTimer = $state.raw<ReturnType<typeof setTimeout> | undefined>(undefined);
+  let controller = $state.raw<AbortController | undefined>(undefined);
 
-  async function check() {
+  async function check(): Promise<void> {
     controller?.abort();
     const requestController = new AbortController();
     controller = requestController;
     const requestTimeout = setTimeout(() => requestController.abort(), TIMEOUT_MS);
 
-    let nextStatus = 'down';
+    let nextStatus: Status = 'down';
 
     try {
       // Liveness only reports the process state: no database, no extra latency.
@@ -44,10 +42,9 @@
 
       const body = await response.text();
 
-      /** @type {{ status?: string } | null} */
-      let payload = null;
+      let payload: { status?: string } | null = null;
       try {
-        payload = JSON.parse(body);
+        payload = JSON.parse(body) as { status?: string };
       } catch {
         // Render returns an HTML page while the service is not alive.
       }
@@ -75,17 +72,22 @@
     retryTimer = setTimeout(check, DOWN_RETRY_MS);
   }
 
-  onMount(() => {
-    check();
-    slowTimer = setTimeout(() => {
-      slow = true;
-    }, SLOW_AFTER_MS);
+  $effect(() => {
+    // The probe belongs to the browser; effects never run on the server.
+    untrack(() => {
+      check();
+      slowTimer = setTimeout(() => {
+        slow = true;
+      }, SLOW_AFTER_MS);
+    });
 
     return () => {
-      controller?.abort();
-      clearTimeout(retryTimer);
-      clearTimeout(hideTimer);
-      clearTimeout(slowTimer);
+      untrack(() => {
+        controller?.abort();
+        clearTimeout(retryTimer);
+        clearTimeout(hideTimer);
+        clearTimeout(slowTimer);
+      });
     };
   });
 </script>

@@ -1,6 +1,5 @@
 <!-- frontend/src/routes/confirmar/+page.svelte -->
-<script>
-  import { onMount } from 'svelte';
+<script lang="ts">
   import {
     AlertCircle,
     ArrowLeft,
@@ -10,7 +9,7 @@
     MailCheck
   } from 'lucide-svelte';
   import ChristmasLayout from '$lib/components/ChristmasLayout.svelte';
-  import { apiFetch } from '$lib/api';
+  import { apiJsonOrNull, participantsApi, type ConfirmationResult } from '$lib/api';
   import { t } from '$lib/i18n/index.svelte.js';
 
   /**
@@ -21,48 +20,58 @@
    * throttled -> too many attempts from this connection
    * network   -> the API could not be reached
    * missing   -> the link was opened without a token
-   * @type {'loading' | 'confirmed' | 'invalid' | 'draw-done' | 'throttled' | 'network' | 'missing'}
    */
-  let state = 'loading';
-  let gameId = '';
-  let gameName = '';
-  let participantName = '';
+  type ConfirmState =
+    | 'loading'
+    | 'confirmed'
+    | 'invalid'
+    | 'draw-done'
+    | 'throttled'
+    | 'network'
+    | 'missing';
 
-  onMount(async () => {
+  let viewState = $state<ConfirmState>('loading');
+  let gameId = $state('');
+  let gameName = $state('');
+  let participantName = $state('');
+
+  // The confirmation token travels in the query string and is sent from the
+  // browser, so it never reaches the server logs as part of a GET.
+  $effect(() => {
+    void confirmParticipant();
+  });
+
+  async function confirmParticipant(): Promise<void> {
     const token = new URLSearchParams(window.location.search).get('token')?.trim();
 
     if (!token) {
-      state = 'missing';
+      viewState = 'missing';
       return;
     }
 
     try {
-      const response = await apiFetch('/api/participants/confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token })
-      });
+      const response = await participantsApi.confirm({ token });
 
       if (response.ok) {
-        const data = await response.json().catch(() => null);
+        const data = await apiJsonOrNull<ConfirmationResult>(response);
         gameId = typeof data?.gameId === 'string' ? data.gameId : '';
         gameName = typeof data?.gameName === 'string' ? data.gameName : '';
         participantName = typeof data?.name === 'string' ? data.name : '';
-        state = 'confirmed';
+        viewState = 'confirmed';
         return;
       }
 
       if (response.status === 409) {
-        state = 'draw-done';
+        viewState = 'draw-done';
       } else if (response.status === 429) {
-        state = 'throttled';
+        viewState = 'throttled';
       } else {
-        state = 'invalid';
+        viewState = 'invalid';
       }
     } catch {
-      state = 'network';
+      viewState = 'network';
     }
-  });
+  }
 </script>
 
 <svelte:head>
@@ -73,13 +82,13 @@
 <ChristmasLayout title={t('confirm.layoutTitle')}>
   <section class="confirm-wrap">
     <div class="confirm-card glass-card" aria-live="polite">
-      {#if state === 'loading'}
+      {#if viewState === 'loading'}
         <div class="state">
           <span class="spinner state-spinner" aria-hidden="true"></span>
           <h1>{t('confirm.loadingTitle')}</h1>
           <p>{t('confirm.loadingBody')}</p>
         </div>
-      {:else if state === 'confirmed'}
+      {:else if viewState === 'confirmed'}
         <div class="state">
           <span class="state-mark success" aria-hidden="true">
             <Check size={30} strokeWidth={2.2} />
@@ -132,32 +141,32 @@
       {:else}
         <div class="state">
           <span class="state-mark error" aria-hidden="true">
-            {#if state === 'draw-done'}
+            {#if viewState === 'draw-done'}
               <Clock size={30} strokeWidth={2.2} />
             {:else}
               <AlertCircle size={30} strokeWidth={2.2} />
             {/if}
           </span>
 
-          {#if state === 'draw-done'}
+          {#if viewState === 'draw-done'}
             <p class="eyebrow">{t('confirm.drawDoneEyebrow')}</p>
             <h1>{t('confirm.drawDoneTitle')}</h1>
             <p class="state-lede">
               {t('confirm.drawDoneBody')}
             </p>
-          {:else if state === 'throttled'}
+          {:else if viewState === 'throttled'}
             <p class="eyebrow">{t('confirm.throttledEyebrow')}</p>
             <h1>{t('confirm.throttledTitle')}</h1>
             <p class="state-lede">
               {t('confirm.throttledBody')}
             </p>
-          {:else if state === 'network'}
+          {:else if viewState === 'network'}
             <p class="eyebrow">{t('confirm.networkEyebrow')}</p>
             <h1>{t('confirm.networkTitle')}</h1>
             <p class="state-lede">
               {t('confirm.networkBody')}
             </p>
-          {:else if state === 'missing'}
+          {:else if viewState === 'missing'}
             <p class="eyebrow">{t('confirm.missingEyebrow')}</p>
             <h1>{t('confirm.missingTitle')}</h1>
             <p class="state-lede">

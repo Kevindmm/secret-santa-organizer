@@ -1,6 +1,7 @@
 <!-- frontend/src/lib/components/SantaPanel.svelte -->
-<script>
-  import { createEventDispatcher, onDestroy, tick } from 'svelte';
+<script lang="ts">
+  import { tick, untrack } from 'svelte';
+  import type { Action } from 'svelte/action';
   import {
     AlertCircle,
     Check,
@@ -18,79 +19,101 @@
     Users,
     X
   } from 'lucide-svelte';
-  import { apiFetch } from '$lib/api';
+  import {
+    apiJson,
+    apiJsonOrNull,
+    gamesApi,
+    type AssignmentResult,
+    type ParticipantDTO,
+    type ParticipantListResponse
+  } from '$lib/api';
   import InviteShare from '$lib/components/InviteShare.svelte';
-  import { translator } from '$lib/i18n/index.svelte.js';
+  import { t } from '$lib/i18n/index.svelte.js';
 
-  const dispatch = createEventDispatcher();
+  interface Props {
+    /** Called once the draw finished, with the code of the game that was drawn. */
+    onAssigned?: (gameCode: string) => void;
+    /** Called once the whole game was deleted. */
+    onDeleted?: (gameCode: string) => void;
+  }
 
-  /**
-   * @typedef {{ id?: number, name?: string, email?: string, assigned?: boolean, confirmed?: boolean }} Participant
-   */
+  interface AdminError {
+    key: string;
+    params?: Record<string, string | number>;
+  }
+
+  type DeleteRequest =
+    | { kind: 'participant'; participant: ParticipantDTO }
+    | { kind: 'game' };
+
+  type EmailStatus = 'unknown' | 'all' | 'partial' | 'none';
+
+  let { onAssigned, onDeleted }: Props = $props();
 
   // Admin panel state
-  let showAdminPanel = false;
-  let adminGameCode = '';
-  let adminLoading = false;
-  /** @type {{ key: string, params?: Record<string, string | number> } | null} */
-  let adminError = null;
-  let adminSuccess = false;
+  let showAdminPanel = $state(false);
+  let adminGameCode = $state('');
+  let adminLoading = $state(false);
+  let adminError = $state<AdminError | null>(null);
+  let adminSuccess = $state(false);
   /** 'unknown' when the server did not report delivery counts (older deploy). */
-  /** @type {'unknown' | 'all' | 'partial' | 'none'} */
-  let emailStatus = 'unknown';
+  let emailStatus = $state<EmailStatus>('unknown');
   /** Number of assignment emails the backend could actually hand to Brevo. */
-  let emailsDispatched = 0;
+  let emailsDispatched = $state(0);
   /** Number of participants in the game that was drawn. */
-  let emailRecipients = 0;
-  /** @type {Participant[]} */
-  let participants = [];
-  let loadingParticipants = false;
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let closeTimer;
-  /** @type {AbortController | undefined} */
-  let participantsController;
-  let participantsRequestId = 0;
+  let emailRecipients = $state(0);
+  let participants = $state<ParticipantDTO[]>([]);
+  let loadingParticipants = $state(false);
+  let closeTimer = $state.raw<ReturnType<typeof setTimeout> | undefined>(undefined);
+  let participantsController = $state.raw<AbortController | undefined>(undefined);
+  let participantsRequestId = $state.raw(0);
   /** Element that opened the panel, so focus can return to it on close. */
-  /** @type {HTMLElement | null} */
-  let triggerElement = null;
-  /** @type {HTMLElement | null} */
-  let sheetElement = null;
-  /** @type {HTMLElement | null} */
-  let deleteGateElement = null;
-  /** @type {HTMLElement | null} */
-  let drawGateElement = null;
-  /** @type {HTMLElement | null} */
-  let recoveryGateElement = null;
+  let triggerElement = $state.raw<HTMLElement | null>(null);
+  let sheetElement = $state.raw<HTMLElement | null>(null);
+  let deleteGateElement = $state.raw<HTMLElement | null>(null);
+  let drawGateElement = $state.raw<HTMLElement | null>(null);
+  let recoveryGateElement = $state.raw<HTMLElement | null>(null);
   /** Buttons that opened the current password gate, for focus restoration. */
-  /** @type {HTMLElement | null} */
-  let drawGateTrigger = null;
-  /** @type {HTMLElement | null} */
-  let deleteGateTrigger = null;
-  /** @type {{ kind: 'participant', participant: Participant } | { kind: 'game' } | null} */
-  let deleteRequest = null;
-  let deletePassword = '';
-  /** @type {string | null} */
-  let deletePasswordError = null;
-  let validatingDelete = false;
-  let drawPasswordOpen = false;
-  let drawPassword = '';
-  /** @type {string | null} */
-  let drawPasswordError = null;
-  let passwordRequired = false;
-  let recoveryAvailable = false;
-  let recoveryOpen = false;
-  let recoveryEmail = '';
-  let recoverySent = false;
-  /** @type {string | null} */
-  let recoveryError = null;
-  let requestingRecovery = false;
-  /** @type {number | null} */
-  let deletingParticipantId = null;
-  let deletingGame = false;
+  let drawGateTrigger = $state.raw<HTMLElement | null>(null);
+  let deleteGateTrigger = $state.raw<HTMLElement | null>(null);
+  let deleteRequest = $state<DeleteRequest | null>(null);
+  let deletePassword = $state('');
+  let deletePasswordError = $state<string | null>(null);
+  let validatingDelete = $state(false);
+  let drawPasswordOpen = $state(false);
+  let drawPassword = $state('');
+  let drawPasswordError = $state<string | null>(null);
+  let passwordRequired = $state(false);
+  let recoveryAvailable = $state(false);
+  let recoveryOpen = $state(false);
+  let recoveryEmail = $state('');
+  let recoverySent = $state(false);
+  let recoveryError = $state<string | null>(null);
+  let requestingRecovery = $state(false);
+  let deletingParticipantId = $state<number | null>(null);
+  let deletingGame = $state(false);
+
+  // Every game code has exactly 8 characters (for example B5CFA447).
+  const GAME_CODE_LENGTH = 8;
+  let lastLoadedCode = $state.raw('');
+
+  // Game code as typed, normalized for the API.
+  const normalizedAdminCode = $derived(adminGameCode.trim().toUpperCase());
+
+  // Only confirmed participants enter the draw.
+  const confirmedParticipants = $derived(
+    participants.filter((participant) => participant.confirmed !== false)
+  );
+
+  // Name shown in the delete gate, empty for a whole-game deletion.
+  const deleteTargetName = $derived(
+    deleteRequest && deleteRequest.kind === 'participant'
+      ? deleteRequest.participant.name || ''
+      : ''
+  );
 
   // Fetch participants for a game
-  /** @param {string} gameCode */
-  async function fetchParticipants(gameCode) {
+  async function fetchParticipants(gameCode: string): Promise<void> {
     if (!gameCode.trim()) return;
 
     const requestId = ++participantsRequestId;
@@ -102,10 +125,7 @@
     loadingParticipants = true;
 
     try {
-      const response = await apiFetch(
-        `/api/games/${gameCode.toUpperCase()}/participants`,
-        { signal: controller.signal }
-      );
+      const response = await gamesApi.participants(gameCode.toUpperCase(), controller.signal);
 
       if (requestId !== participantsRequestId) return;
 
@@ -116,12 +136,20 @@
         return;
       }
 
-      const data = await response.json();
+      const data = await apiJson<ParticipantListResponse | ParticipantDTO[]>(response);
       if (requestId !== participantsRequestId) return;
-      participants = data.participants || data || [];
-      passwordRequired = data.passwordRequired === true;
-      recoveryAvailable = data.recoveryAvailable === true;
-    } catch (error) {
+
+      if (Array.isArray(data)) {
+        // Older deploys answered with a bare list.
+        participants = data;
+        passwordRequired = false;
+        recoveryAvailable = false;
+      } else {
+        participants = data.participants ?? [];
+        passwordRequired = data.passwordRequired === true;
+        recoveryAvailable = data.recoveryAvailable === true;
+      }
+    } catch {
       if (requestId === participantsRequestId) {
         participants = [];
         passwordRequired = false;
@@ -135,24 +163,24 @@
     }
   }
 
-  // Watch for game code changes and prefill the password saved at creation.
-  $: normalizedAdminCode = adminGameCode.trim().toUpperCase();
-
-  // Every game code has exactly 8 characters (for example B5CFA447).
-  const GAME_CODE_LENGTH = 8;
-  let lastLoadedCode = '';
-
   // While the code is incomplete, forget the last loaded code so that reaching
   // the full length always triggers one request.
-  $: if (normalizedAdminCode.length < GAME_CODE_LENGTH) {
-    lastLoadedCode = '';
-  }
+  $effect(() => {
+    const code = normalizedAdminCode;
 
-  $: if (
-    normalizedAdminCode.length === GAME_CODE_LENGTH &&
-    normalizedAdminCode !== lastLoadedCode
-  ) {
-    lastLoadedCode = normalizedAdminCode;
+    if (code.length < GAME_CODE_LENGTH) {
+      untrack(() => {
+        lastLoadedCode = '';
+      });
+      return;
+    }
+
+    if (code === untrack(() => lastLoadedCode)) return;
+
+    untrack(() => {
+      lastLoadedCode = code;
+    });
+
     // Do not keep the previous game's participants or password flags while the
     // new request is in flight.
     participants = [];
@@ -160,13 +188,13 @@
     recoveryAvailable = false;
     drawPasswordOpen = false;
     recoveryOpen = false;
-    fetchParticipants(normalizedAdminCode);
-  }
+    void fetchParticipants(code);
+  });
 
   // Opening the panel must refresh the list even when the code did not change,
   // for example right after joining a game in the same session. Only a complete
   // code is queried.
-  function openAdminPanel() {
+  function openAdminPanel(): void {
     triggerElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     showAdminPanel = true;
     const code = adminGameCode.trim().toUpperCase();
@@ -179,7 +207,7 @@
 
     // Move focus into the sheet once it exists: the code field is the first
     // thing the organizer needs, and screen readers announce the dialog.
-    tick().then(() => {
+    void tick().then(() => {
       const firstField = sheetElement?.querySelector('input');
       if (firstField instanceof HTMLElement) firstField.focus();
       else sheetElement?.focus();
@@ -191,28 +219,20 @@
     }
 
     lastLoadedCode = code;
-    fetchParticipants(code);
+    void fetchParticipants(code);
   }
 
-  // Only confirmed participants enter the draw.
-  $: confirmedParticipants = participants.filter((participant) => participant.confirmed !== false);
-
   // Format email for display (partially masked)
-  /** @param {string | undefined} email */
-  function formatEmail(email) {
+  function formatEmail(email: string | undefined): string {
     // The backend already returns the masked email (e.g. an***@domain.com).
     return email || '';
   }
 
-  /** @param {string | undefined} name */
-  function initial(name) {
+  function initial(name: string | undefined): string {
     return (name || '?').trim().charAt(0).toUpperCase() || '?';
   }
 
-  /**
-   * @param {HTMLElement | null} trigger
-   */
-  function requestDrawConfirmation(trigger) {
+  function requestDrawConfirmation(trigger: HTMLElement | null): void {
     if (confirmedParticipants.length < 3 || adminLoading) return;
 
     drawGateTrigger = trigger;
@@ -223,7 +243,7 @@
 
     // Legacy games have no organizer password, so the draw runs directly.
     if (!passwordRequired) {
-      assignSecretSantas('');
+      void assignSecretSantas('');
       return;
     }
 
@@ -236,7 +256,7 @@
     recoveryError = null;
   }
 
-  function cancelDrawPassword() {
+  function cancelDrawPassword(): void {
     if (adminLoading) return;
     drawPasswordOpen = false;
     drawPassword = '';
@@ -247,28 +267,28 @@
     recoveryError = null;
 
     // Devolver el foco al botón que abrió la capa.
-    tick().then(() => {
+    void tick().then(() => {
       const target = drawGateTrigger;
       drawGateTrigger = null;
       if (target && document.contains(target)) target.focus();
     });
   }
 
-  function openRecovery() {
+  function openRecovery(): void {
     recoveryOpen = true;
     recoveryEmail = '';
     recoverySent = false;
     recoveryError = null;
   }
 
-  function backFromRecovery() {
+  function backFromRecovery(): void {
     if (requestingRecovery) return;
     recoveryOpen = false;
     recoveryError = null;
     recoverySent = false;
 
     // The recovery layer is gone; put focus back inside the gate underneath.
-    tick().then(() => {
+    void tick().then(() => {
       const layer = deleteRequest ? deleteGateElement : drawGateElement;
       const field = layer?.querySelector('input');
       if (field instanceof HTMLElement) field.focus();
@@ -276,7 +296,7 @@
     });
   }
 
-  async function requestPasswordReset() {
+  async function requestPasswordReset(): Promise<void> {
     if (!normalizedAdminCode || requestingRecovery) return;
 
     const email = recoveryEmail.trim();
@@ -289,14 +309,7 @@
     recoveryError = null;
 
     try {
-      const response = await apiFetch(
-        `/api/games/${normalizedAdminCode}/password-reset`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email })
-        }
-      );
+      const response = await gamesApi.requestPasswordReset(normalizedAdminCode, { email });
 
       if (response.status === 429) {
         recoveryError = 'santa.recoveryRateLimit';
@@ -318,8 +331,7 @@
   }
 
   // Run the draw with the organizer password. Legacy games pass an empty value.
-  /** @param {string} password */
-  async function assignSecretSantas(password) {
+  async function assignSecretSantas(password: string): Promise<void> {
     if (!adminGameCode.trim()) {
       adminError = { key: 'santa.errMissingCode' };
       return;
@@ -333,17 +345,9 @@
     emailRecipients = 0;
 
     const gameCode = adminGameCode.toUpperCase();
-    /** @type {Record<string, string>} */
-    const headers = {};
-    if (password) {
-      headers['X-Game-Password'] = password;
-    }
 
     try {
-      const response = await apiFetch(`/api/games/${gameCode}/assign`, {
-        method: 'POST',
-        headers
-      });
+      const response = await gamesApi.assign(gameCode, password);
 
       if (!response.ok) {
         if (response.status === 403) {
@@ -367,8 +371,12 @@
         return;
       }
 
-      const result = await response.json().catch(() => null);
-      if (result && Number.isFinite(result.emailsDispatched) && Number.isFinite(result.participants)) {
+      const result = await apiJsonOrNull<AssignmentResult>(response);
+      if (
+        result &&
+        Number.isFinite(result.emailsDispatched) &&
+        Number.isFinite(result.participants)
+      ) {
         emailsDispatched = result.emailsDispatched;
         emailRecipients = result.participants;
         emailStatus =
@@ -385,7 +393,7 @@
       adminSuccess = true;
 
       closeTimer = setTimeout(() => {
-        dispatch('assigned', { gameCode });
+        onAssigned?.(gameCode);
         showAdminPanel = false;
         adminSuccess = false;
         adminGameCode = '';
@@ -399,7 +407,7 @@
   }
 
   // Close panel
-  function closePanel() {
+  function closePanel(): void {
     participantsController?.abort();
     clearTimeout(closeTimer);
     showAdminPanel = false;
@@ -424,27 +432,24 @@
     loadingParticipants = false;
 
     // Return focus to the trigger after the shell stops being inert.
-    tick().then(() => {
+    void tick().then(() => {
       const target = triggerElement;
       triggerElement = null;
       if (target && document.contains(target)) target.focus();
     });
   }
 
-  /** @param {number} status */
-  function deleteErrorMessage(status) {
+  function deleteErrorMessage(status: number): string {
     if (status === 404) return 'santa.deleteErrNotFound';
     if (status === 409) return 'santa.deleteErrDrawn';
     if (status === 429) return 'santa.deleteErrRateLimit';
     return 'santa.deleteErrGeneric';
   }
 
-  /** @param {Participant} participant */
-  /**
-   * @param {Participant} participant
-   * @param {HTMLElement | null} trigger
-   */
-  function requestParticipantDelete(participant, trigger) {
+  function requestParticipantDelete(
+    participant: ParticipantDTO,
+    trigger: HTMLElement | null
+  ): void {
     if (!participant?.id || !normalizedAdminCode || participant.assigned) return;
 
     deleteGateTrigger = trigger;
@@ -461,10 +466,7 @@
     deletePasswordError = null;
   }
 
-  /**
-   * @param {HTMLElement | null} trigger
-   */
-  function requestGameDelete(trigger) {
+  function requestGameDelete(trigger: HTMLElement | null): void {
     if (!normalizedAdminCode || deletingGame) return;
 
     deleteGateTrigger = trigger;
@@ -481,21 +483,21 @@
     deletePasswordError = null;
   }
 
-  function cancelDelete() {
+  function cancelDelete(): void {
     if (validatingDelete) return;
     deleteRequest = null;
     deletePassword = '';
     deletePasswordError = null;
 
     // Devolver el foco al botón que abrió la capa.
-    tick().then(() => {
+    void tick().then(() => {
       const target = deleteGateTrigger;
       deleteGateTrigger = null;
       if (target && document.contains(target)) target.focus();
     });
   }
 
-  async function submitDelete() {
+  async function submitDelete(): Promise<void> {
     if (!deleteRequest || !normalizedAdminCode) return;
 
     const password = deletePassword;
@@ -507,8 +509,10 @@
     }
   }
 
-  /** @param {Participant} participant @param {string} password */
-  async function deleteParticipant(participant, password) {
+  async function deleteParticipant(
+    participant: ParticipantDTO,
+    password: string
+  ): Promise<void> {
     if (!participant?.id || !normalizedAdminCode) return;
 
     validatingDelete = true;
@@ -517,9 +521,10 @@
     deletePasswordError = null;
 
     try {
-      const response = await apiFetch(
-        `/api/games/${normalizedAdminCode}/participants/${participant.id}`,
-        { method: 'DELETE', headers: { 'X-Game-Password': password } }
+      const response = await gamesApi.deleteParticipant(
+        normalizedAdminCode,
+        participant.id,
+        password
       );
 
       if (!response.ok) {
@@ -541,8 +546,7 @@
     }
   }
 
-  /** @param {string} password */
-  async function deleteGame(password) {
+  async function deleteGame(password: string): Promise<void> {
     if (!normalizedAdminCode) return;
 
     validatingDelete = true;
@@ -551,10 +555,7 @@
     deletePasswordError = null;
 
     try {
-      const response = await apiFetch(`/api/games/${normalizedAdminCode}`, {
-        method: 'DELETE',
-        headers: { 'X-Game-Password': password }
-      });
+      const response = await gamesApi.deleteGame(normalizedAdminCode, password);
 
       if (!response.ok) {
         deletePasswordError =
@@ -564,7 +565,7 @@
         return;
       }
 
-      dispatch('deleted', { gameCode: normalizedAdminCode });
+      onDeleted?.(normalizedAdminCode);
       closePanel();
     } catch {
       deletePasswordError = 'santa.errNetwork';
@@ -578,22 +579,21 @@
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   /** Topmost dialog: recovery sits above the password gates, which sit above the sheet. */
-  function topLayer() {
+  function topLayer(): HTMLElement | null {
     if (recoveryOpen) return recoveryGateElement;
     if (deleteRequest) return deleteGateElement;
     if (drawPasswordOpen) return drawGateElement;
     return sheetElement;
   }
 
-  /** @param {KeyboardEvent} event */
-  function handleKeydown(event) {
+  function handleKeydown(event: KeyboardEvent): void {
     if (!showAdminPanel) return;
 
     if (event.key === 'Tab') {
       const layer = topLayer();
       if (!layer) return;
 
-      const items = Array.from(layer.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+      const items = Array.from(layer.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
         (element) => element.getClientRects().length > 0
       );
 
@@ -603,8 +603,8 @@
         return;
       }
 
-      const first = /** @type {HTMLElement} */ (items[0]);
-      const last = /** @type {HTMLElement} */ (items[items.length - 1]);
+      const first = items[0];
+      const last = items[items.length - 1];
       const active = document.activeElement;
 
       if (event.shiftKey && (active === first || !layer.contains(active))) {
@@ -634,23 +634,26 @@
   }
 
   // Refresh when the tab regains focus, so confirmations made meanwhile show up.
-  function handleWindowFocus() {
+  function handleWindowFocus(): void {
     if (showAdminPanel && normalizedAdminCode.length === GAME_CODE_LENGTH && !loadingParticipants) {
-      fetchParticipants(normalizedAdminCode);
+      void fetchParticipants(normalizedAdminCode);
     }
   }
 
-  /** @param {HTMLInputElement} node */
-  function focusOnMount(node) {
-    node.focus();
+  /** Close a layer only when the click landed on its own backdrop. */
+  function onBackdropClick(event: MouseEvent, action: () => void): void {
+    if (event.target === event.currentTarget) action();
   }
+
+  const focusOnMount: Action<HTMLInputElement> = (node) => {
+    node.focus();
+  };
 
   /**
    * The header has backdrop-filter, which creates a containing block for
    * position: fixed. Move the modal to the body so it anchors to the viewport.
-   * @param {HTMLElement} node
    */
-  function portal(node) {
+  const portal: Action<HTMLElement> = (node) => {
     document.body.appendChild(node);
 
     return {
@@ -658,58 +661,69 @@
         node.remove();
       }
     };
-  }
+  };
 
   // After the reset request the email field is gone; keep focus inside the
   // recovery card so the confirmation is announced from a focused dialog.
-  $: if (recoveryOpen && recoverySent) {
-    tick().then(() => recoveryGateElement?.focus());
-  }
+  $effect(() => {
+    if (recoveryOpen && recoverySent) {
+      void tick().then(() => recoveryGateElement?.focus());
+    }
+  });
 
   // Lock the page behind the sheet. The class on <html> also pauses the
   // ambient snow animation while the panel is open. The shell becomes inert so
   // keyboard and screen readers stay inside the dialog; the sheet is portaled
   // to <body>, so it is not affected.
-  $: if (typeof document !== 'undefined') {
-    document.documentElement.classList.toggle('modal-open', showAdminPanel);
-    document.body.style.overflow = showAdminPanel ? 'hidden' : '';
+  $effect(() => {
+    if (typeof document === 'undefined') return;
+
+    const open = showAdminPanel;
+    document.documentElement.classList.toggle('modal-open', open);
+    document.body.style.overflow = open ? 'hidden' : '';
 
     const shell = document.querySelector('.christmas-layout');
     if (shell) {
-      if (showAdminPanel) shell.setAttribute('inert', '');
+      if (open) shell.setAttribute('inert', '');
       else shell.removeAttribute('inert');
     }
-  }
+  });
 
-  onDestroy(() => {
-    participantsController?.abort();
-    clearTimeout(closeTimer);
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.remove('modal-open');
-      document.body.style.overflow = '';
-      document.querySelector('.christmas-layout')?.removeAttribute('inert');
-    }
+  // Release the pending request and the auto-close timer when the panel goes
+  // away for good.
+  $effect(() => {
+    return () => {
+      untrack(() => {
+        participantsController?.abort();
+        clearTimeout(closeTimer);
+      });
+    };
   });
 </script>
 
-<svelte:window on:keydown={handleKeydown} on:focus={handleWindowFocus} />
+<svelte:window onkeydown={handleKeydown} onfocus={handleWindowFocus} />
 
 <!-- Admin trigger -->
 <button
   class="admin-trigger"
   type="button"
-  on:click={openAdminPanel}
-  title={$translator('santa.triggerTitle')}
+  onclick={openAdminPanel}
+  title={t('santa.triggerTitle')}
   aria-haspopup="dialog"
-  aria-label={$translator('santa.triggerAria')}
+  aria-label={t('santa.triggerAria')}
 >
   <Sparkles size={17} strokeWidth={1.9} aria-hidden="true" />
-  <span class="trigger-label">{$translator('santa.triggerLabel')}</span>
+  <span class="trigger-label">{t('santa.triggerLabel')}</span>
 </button>
 
 <!-- Admin panel modal -->
 {#if showAdminPanel}
-  <div class="sheet-backdrop" role="presentation" use:portal on:click|self={closePanel}>
+  <div
+    class="sheet-backdrop"
+    role="presentation"
+    use:portal
+    onclick={(event) => onBackdropClick(event, closePanel)}
+  >
     <div
       class="sheet"
       role="dialog"
@@ -720,16 +734,16 @@
     >
       <div class="sheet-head">
         <div class="sheet-title">
-          <p class="eyebrow">{$translator('santa.eyebrow')}</p>
-          <h2 id="santa-title">{$translator('santa.title')}</h2>
-          <p class="sheet-subtitle">{$translator('santa.subtitle')}</p>
+          <p class="eyebrow">{t('santa.eyebrow')}</p>
+          <h2 id="santa-title">{t('santa.title')}</h2>
+          <p class="sheet-subtitle">{t('santa.subtitle')}</p>
         </div>
 
         <button
           class="btn btn-ghost btn-icon close-button"
           type="button"
-          on:click={closePanel}
-          aria-label={$translator('santa.closeAria')}
+          onclick={closePanel}
+          aria-label={t('santa.closeAria')}
         >
           <X size={20} aria-hidden="true" />
         </button>
@@ -740,9 +754,9 @@
           <span class="success-mark" aria-hidden="true">
             <Stamp size={30} strokeWidth={1.9} />
           </span>
-          <h3>{$translator('santa.successTitle')}</h3>
+          <h3>{t('santa.successTitle')}</h3>
           <p class="success-lede">
-            {$translator('santa.successLede')}
+            {t('santa.successLede')}
           </p>
 
           <div class="mail-notice" class:is-warning={emailStatus === 'partial' || emailStatus === 'none'}>
@@ -750,35 +764,35 @@
             <div>
               {#if emailStatus === 'partial'}
                 <strong>
-                  {$translator('santa.emailPartialTitle', { sent: emailsDispatched, total: emailRecipients })}
+                  {t('santa.emailPartialTitle', { sent: emailsDispatched, total: emailRecipients })}
                 </strong>
                 <span>
-                  {$translator('santa.emailPartialBody')}
+                  {t('santa.emailPartialBody')}
                 </span>
               {:else if emailStatus === 'none'}
-                <strong>{$translator('santa.emailNoneTitle')}</strong>
+                <strong>{t('santa.emailNoneTitle')}</strong>
                 <span>
-                  {$translator('santa.emailNoneBody')}
+                  {t('santa.emailNoneBody')}
                 </span>
               {:else if emailStatus === 'all'}
-                <strong>{$translator('santa.emailAllTitle')}</strong>
+                <strong>{t('santa.emailAllTitle')}</strong>
                 <span>
-                  {$translator('santa.emailAllBody', { count: emailRecipients })}
+                  {t('santa.emailAllBody', { count: emailRecipients })}
                 </span>
               {:else}
-                <strong>{$translator('santa.emailAllTitle')}</strong>
+                <strong>{t('santa.emailAllTitle')}</strong>
                 <span>
-                  {$translator('santa.emailUnknownBody')}
+                  {t('santa.emailUnknownBody')}
                 </span>
               {/if}
             </div>
           </div>
 
           <div class="sheet-progress" aria-hidden="true"></div>
-          <p class="note">{$translator('santa.autoClose')}</p>
+          <p class="note">{t('santa.autoClose')}</p>
 
-          <button type="button" class="btn btn-secondary btn-block" on:click={closePanel}>
-            {$translator('santa.closePanel')}
+          <button type="button" class="btn btn-secondary btn-block" onclick={closePanel}>
+            {t('santa.closePanel')}
           </button>
         </div>
       {:else}
@@ -786,12 +800,12 @@
           {#if adminError}
             <div class="alert alert-error admin-error" role="alert">
               <AlertCircle size={17} aria-hidden="true" />
-              <span>{$translator(adminError.key, adminError.params)}</span>
+              <span>{t(adminError.key, adminError.params)}</span>
             </div>
           {/if}
 
           <div class="field">
-            <label class="field-label" for="adminGameCode">{$translator('santa.gameCodeLabel')}</label>
+            <label class="field-label" for="adminGameCode">{t('santa.gameCodeLabel')}</label>
             <div class="input-wrap">
               <KeyRound class="input-icon" size={18} aria-hidden="true" />
               <input
@@ -799,7 +813,7 @@
                 class="input code-input"
                 type="text"
                 bind:value={adminGameCode}
-                placeholder={$translator('santa.gameCodePlaceholder')}
+                placeholder={t('santa.gameCodePlaceholder')}
                 required
                 maxlength="8"
                 autocomplete="off"
@@ -809,7 +823,7 @@
               />
             </div>
             <p class="field-hint">
-              {$translator('santa.gameCodeHint')}
+              {t('santa.gameCodeHint')}
             </p>
           </div>
 
@@ -821,7 +835,7 @@
               <div class="section-head">
                 <h3>
                   <Users size={17} aria-hidden="true" />
-                  {$translator('santa.participants')}
+                  {t('santa.participants')}
                 </h3>
 
                 <div class="section-tools">
@@ -832,10 +846,10 @@
                   <button
                     type="button"
                     class="refresh-button"
-                    on:click={() => fetchParticipants(normalizedAdminCode)}
+                    onclick={() => fetchParticipants(normalizedAdminCode)}
                     disabled={loadingParticipants || normalizedAdminCode.length !== GAME_CODE_LENGTH}
-                    aria-label={$translator('santa.refresh')}
-                    title={$translator('santa.refresh')}
+                    aria-label={t('santa.refresh')}
+                    title={t('santa.refresh')}
                   >
                     {#if loadingParticipants}
                       <span class="mini-spinner" aria-hidden="true"></span>
@@ -849,13 +863,13 @@
               {#if loadingParticipants}
                 <div class="loading-state">
                   <span class="spinner" aria-hidden="true"></span>
-                  <p>{$translator('santa.loadingParticipants')}</p>
+                  <p>{t('santa.loadingParticipants')}</p>
                 </div>
               {:else if participants.length === 0}
                 <div class="empty-state">
                   <UserX size={24} aria-hidden="true" />
-                  <p>{$translator('santa.emptyTitle')}</p>
-                  <span>{$translator('santa.emptyBody')}</span>
+                  <p>{t('santa.emptyTitle')}</p>
+                  <span>{t('santa.emptyBody')}</span>
                 </div>
               {:else}
                 <ul class="participants-list">
@@ -867,7 +881,7 @@
 
                       <span class="participant-info">
                         <span class="participant-name">
-                          {participant.name || $translator('santa.noName')}
+                          {participant.name || t('santa.noName')}
                         </span>
                         <span class="participant-email">
                           {formatEmail(participant.email)}
@@ -875,19 +889,19 @@
                       </span>
 
                       {#if participant.confirmed === false}
-                        <span class="status-pill unconfirmed" title={$translator('santa.unconfirmedTitle')}>
+                        <span class="status-pill unconfirmed" title={t('santa.unconfirmedTitle')}>
                           <MailOpen size={13} aria-hidden="true" />
-                          {$translator('santa.unconfirmed')}
+                          {t('santa.unconfirmed')}
                         </span>
                       {:else if participant.assigned}
                         <span class="status-pill assigned">
                           <Stamp size={13} aria-hidden="true" />
-                          {$translator('santa.assigned')}
+                          {t('santa.assigned')}
                         </span>
                       {:else}
                         <span class="status-pill confirmed">
                           <MailCheck size={13} aria-hidden="true" />
-                          {$translator('santa.confirmed')}
+                          {t('santa.confirmed')}
                         </span>
                       {/if}
 
@@ -895,12 +909,12 @@
                         <button
                           type="button"
                           class="delete-participant"
-                          on:click={(event) => requestParticipantDelete(participant, event.currentTarget)}
+                          onclick={(event) => requestParticipantDelete(participant, event.currentTarget)}
                           disabled={deletingParticipantId === participant.id || deletingGame}
-                          aria-label={$translator('santa.deleteParticipantAria', {
-                            name: participant.name || $translator('santa.participantFallback')
+                          aria-label={t('santa.deleteParticipantAria', {
+                            name: participant.name || t('santa.participantFallback')
                           })}
-                          title={$translator('santa.deleteParticipantTitle')}
+                          title={t('santa.deleteParticipantTitle')}
                         >
                           {#if deletingParticipantId === participant.id}
                             <span class="mini-spinner" aria-hidden="true"></span>
@@ -915,15 +929,15 @@
 
                 <div class="participants-summary">
                   <div>
-                    <span>{$translator('santa.total')}</span>
+                    <span>{t('santa.total')}</span>
                     <strong>{participants.length}</strong>
                   </div>
                   <div>
-                    <span>{$translator('santa.confirmedCount')}</span>
+                    <span>{t('santa.confirmedCount')}</span>
                     <strong>{confirmedParticipants.length}</strong>
                   </div>
                   <div>
-                    <span>{$translator('santa.unconfirmedCount')}</span>
+                    <span>{t('santa.unconfirmedCount')}</span>
                     <strong>{participants.length - confirmedParticipants.length}</strong>
                   </div>
                 </div>
@@ -942,18 +956,18 @@
           <div class="requirements">
             <div class="requirements-head">
               <Info size={16} aria-hidden="true" />
-              <h4>{$translator('santa.requirementsTitle')}</h4>
+              <h4>{t('santa.requirementsTitle')}</h4>
             </div>
             <ul>
-              <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirement1')}</li>
-              <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirement2')}</li>
-              <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirement3')}</li>
+              <li><Check size={14} aria-hidden="true" /> {t('santa.requirement1')}</li>
+              <li><Check size={14} aria-hidden="true" /> {t('santa.requirement2')}</li>
+              <li><Check size={14} aria-hidden="true" /> {t('santa.requirement3')}</li>
               {#if passwordRequired}
-                <li><Check size={14} aria-hidden="true" /> {$translator('santa.requirementPassword')}</li>
+                <li><Check size={14} aria-hidden="true" /> {t('santa.requirementPassword')}</li>
               {/if}
             </ul>
             <p class="note">
-              {$translator('santa.requirementsNote')}
+              {t('santa.requirementsNote')}
             </p>
           </div>
 
@@ -961,7 +975,7 @@
             <button
               type="button"
               class="btn btn-primary btn-block"
-              on:click={(event) => requestDrawConfirmation(event.currentTarget)}
+              onclick={(event) => requestDrawConfirmation(event.currentTarget)}
               disabled={adminLoading ||
                 deletingGame ||
                 !adminGameCode.trim() ||
@@ -969,41 +983,41 @@
             >
               {#if adminLoading}
                 <span class="spinner" aria-hidden="true"></span>
-                <span>{$translator('santa.drawing')}</span>
+                <span>{t('santa.drawing')}</span>
               {:else}
                 <Shuffle size={18} aria-hidden="true" />
-                <span>{$translator('santa.drawButton')}</span>
+                <span>{t('santa.drawButton')}</span>
               {/if}
             </button>
 
             <button
               type="button"
               class="btn btn-secondary btn-block"
-              on:click={closePanel}
+              onclick={closePanel}
               disabled={adminLoading}
             >
-              {$translator('santa.cancel')}
+              {t('santa.cancel')}
             </button>
           </div>
 
           {#if normalizedAdminCode.length === GAME_CODE_LENGTH}
             <div class="danger-zone">
               <div class="danger-copy">
-                <strong>{$translator('santa.dangerTitle')}</strong>
-                <span>{$translator('santa.dangerCopy')}</span>
+                <strong>{t('santa.dangerTitle')}</strong>
+                <span>{t('santa.dangerCopy')}</span>
               </div>
               <button
                 type="button"
                 class="delete-game-btn"
-                on:click={(event) => requestGameDelete(event.currentTarget)}
+                onclick={(event) => requestGameDelete(event.currentTarget)}
                 disabled={adminLoading || deletingGame}
               >
                 {#if deletingGame}
                   <span class="mini-spinner" aria-hidden="true"></span>
-                  {$translator('santa.deleting')}
+                  {t('santa.deleting')}
                 {:else}
                   <Trash2 size={15} aria-hidden="true" />
-                  {$translator('santa.deleteGame')}
+                  {t('santa.deleteGame')}
                 {/if}
               </button>
             </div>
@@ -1015,7 +1029,11 @@
     </div>
 
     {#if deleteRequest && !recoveryOpen}
-      <div class="password-gate" role="presentation" on:click|self={cancelDelete}>
+      <div
+        class="password-gate"
+        role="presentation"
+        onclick={(event) => onBackdropClick(event, cancelDelete)}
+      >
         <div
           class="password-gate-card paper"
           role="dialog"
@@ -1027,20 +1045,20 @@
           <span class="gate-mark" aria-hidden="true">
             <KeyRound size={24} strokeWidth={2} />
           </span>
-          <h3 id="delete-gate-title">{$translator('santa.gateTitle')}</h3>
+          <h3 id="delete-gate-title">{t('santa.gateTitle')}</h3>
           <p class="gate-copy">
             {#if deleteRequest.kind === 'participant'}
-              {$translator('santa.gateParticipant', {
-                name: deleteRequest.participant.name || $translator('santa.gateParticipantFallback')
+              {t('santa.gateParticipant', {
+                name: deleteTargetName || t('santa.gateParticipantFallback')
               })}
             {:else}
-              {$translator('santa.gateGame', { code: normalizedAdminCode })}
+              {t('santa.gateGame', { code: normalizedAdminCode })}
             {/if}
           </p>
 
-          <form on:submit|preventDefault={submitDelete}>
+          <form onsubmit={(event) => { event.preventDefault(); void submitDelete(); }}>
             <div class="field">
-              <label class="field-label" for="deletePassword">{$translator('santa.deletePasswordLabel')}</label>
+              <label class="field-label" for="deletePassword">{t('santa.deletePasswordLabel')}</label>
               <div class="input-wrap">
                 <KeyRound class="input-icon" size={18} aria-hidden="true" />
                 <input
@@ -1048,7 +1066,7 @@
                   class="input"
                   type="password"
                   bind:value={deletePassword}
-                  on:input={() => (deletePasswordError = null)}
+                  oninput={() => (deletePasswordError = null)}
                   maxlength="128"
                   autocomplete="current-password"
                   disabled={validatingDelete}
@@ -1056,16 +1074,16 @@
                 />
               </div>
               <p class="field-hint">
-                {$translator('santa.deletePasswordHint')}
+                {t('santa.deletePasswordHint')}
               </p>
               {#if deletePasswordError}
-                <p class="inline-error" role="alert">{$translator(deletePasswordError)}</p>
+                <p class="inline-error" role="alert">{t(deletePasswordError)}</p>
               {/if}
             </div>
 
             {#if recoveryAvailable}
-              <button type="button" class="gate-link" on:click={openRecovery}>
-                {$translator('santa.forgotPassword')}
+              <button type="button" class="gate-link" onclick={openRecovery}>
+                {t('santa.forgotPassword')}
               </button>
             {/if}
 
@@ -1073,18 +1091,18 @@
               <button
                 type="button"
                 class="btn btn-secondary"
-                on:click={cancelDelete}
+                onclick={cancelDelete}
                 disabled={validatingDelete}
               >
-                {$translator('santa.cancel')}
+                {t('santa.cancel')}
               </button>
               <button type="submit" class="delete-confirm-btn" disabled={validatingDelete}>
                 {#if validatingDelete}
                   <span class="mini-spinner" aria-hidden="true"></span>
-                  {$translator('santa.eliminating')}
+                  {t('santa.eliminating')}
                 {:else}
                   <Trash2 size={15} aria-hidden="true" />
-                  {$translator('santa.delete')}
+                  {t('santa.delete')}
                 {/if}
               </button>
             </div>
@@ -1094,7 +1112,11 @@
     {/if}
 
     {#if drawPasswordOpen && !recoveryOpen}
-      <div class="password-gate" role="presentation" on:click|self={cancelDrawPassword}>
+      <div
+        class="password-gate"
+        role="presentation"
+        onclick={(event) => onBackdropClick(event, cancelDrawPassword)}
+      >
         <div
           class="password-gate-card paper"
           role="dialog"
@@ -1107,12 +1129,12 @@
             <KeyRound size={24} strokeWidth={2} />
           </span>
 
-          <h3 id="draw-gate-title">{$translator('santa.drawPasswordTitle')}</h3>
-          <p class="gate-copy">{$translator('santa.drawPasswordCopy')}</p>
-          <form on:submit|preventDefault={() => assignSecretSantas(drawPassword)}>
+          <h3 id="draw-gate-title">{t('santa.drawPasswordTitle')}</h3>
+          <p class="gate-copy">{t('santa.drawPasswordCopy')}</p>
+          <form onsubmit={(event) => { event.preventDefault(); void assignSecretSantas(drawPassword); }}>
             <div class="field">
               <label class="field-label" for="drawPassword">
-                {$translator('santa.deletePasswordLabel')}
+                {t('santa.deletePasswordLabel')}
               </label>
               <div class="input-wrap">
                 <KeyRound class="input-icon" size={18} aria-hidden="true" />
@@ -1121,22 +1143,22 @@
                   class="input"
                   type="password"
                   bind:value={drawPassword}
-                  on:input={() => (drawPasswordError = null)}
+                  oninput={() => (drawPasswordError = null)}
                   maxlength="128"
                   autocomplete="current-password"
                   disabled={adminLoading}
-                  aria-label={$translator('santa.drawPasswordAria')}
+                  aria-label={t('santa.drawPasswordAria')}
                   use:focusOnMount
                 />
               </div>
               {#if drawPasswordError}
-                <p class="inline-error" role="alert">{$translator(drawPasswordError)}</p>
+                <p class="inline-error" role="alert">{t(drawPasswordError)}</p>
               {/if}
             </div>
 
             {#if recoveryAvailable}
-              <button type="button" class="gate-link" on:click={openRecovery}>
-                {$translator('santa.forgotPassword')}
+              <button type="button" class="gate-link" onclick={openRecovery}>
+                {t('santa.forgotPassword')}
               </button>
             {/if}
 
@@ -1144,18 +1166,18 @@
               <button
                 type="button"
                 class="btn btn-secondary"
-                on:click={cancelDrawPassword}
+                onclick={cancelDrawPassword}
                 disabled={adminLoading}
               >
-                {$translator('santa.cancel')}
+                {t('santa.cancel')}
               </button>
               <button type="submit" class="btn btn-primary" disabled={adminLoading || !drawPassword}>
                 {#if adminLoading}
                   <span class="spinner" aria-hidden="true"></span>
-                  <span>{$translator('santa.drawing')}</span>
+                  <span>{t('santa.drawing')}</span>
                 {:else}
                   <Shuffle size={17} aria-hidden="true" />
-                  <span>{$translator('santa.draw')}</span>
+                  <span>{t('santa.draw')}</span>
                 {/if}
               </button>
             </div>
@@ -1165,7 +1187,11 @@
     {/if}
 
     {#if recoveryOpen}
-      <div class="password-gate recovery-gate" role="presentation" on:click|self={backFromRecovery}>
+      <div
+        class="password-gate recovery-gate"
+        role="presentation"
+        onclick={(event) => onBackdropClick(event, backFromRecovery)}
+      >
         <div
           class="password-gate-card paper"
           role="dialog"
@@ -1178,21 +1204,21 @@
             <Mail size={24} strokeWidth={2} />
           </span>
 
-          <h3 id="recovery-gate-title">{$translator('santa.recoveryTitle')}</h3>
+          <h3 id="recovery-gate-title">{t('santa.recoveryTitle')}</h3>
 
           {#if recoverySent}
-            <p class="gate-copy">{$translator('santa.recoverySent')}</p>
+            <p class="gate-copy">{t('santa.recoverySent')}</p>
             <div class="confirm-actions single-action">
-              <button type="button" class="btn btn-secondary" on:click={backFromRecovery}>
-                {$translator('santa.backToDraw')}
+              <button type="button" class="btn btn-secondary" onclick={backFromRecovery}>
+                {t('santa.backToDraw')}
               </button>
             </div>
           {:else}
-            <p class="gate-copy">{$translator('santa.recoveryCopy')}</p>
-            <form on:submit|preventDefault={requestPasswordReset}>
+            <p class="gate-copy">{t('santa.recoveryCopy')}</p>
+            <form onsubmit={(event) => { event.preventDefault(); void requestPasswordReset(); }}>
               <div class="field">
                 <label class="field-label" for="recoveryEmail">
-                  {$translator('santa.recoveryEmailLabel')}
+                  {t('santa.recoveryEmailLabel')}
                 </label>
                 <div class="input-wrap">
                   <Mail class="input-icon" size={18} aria-hidden="true" />
@@ -1201,8 +1227,8 @@
                     class="input"
                     type="email"
                     bind:value={recoveryEmail}
-                    on:input={() => (recoveryError = null)}
-                    placeholder={$translator('santa.recoveryEmailPlaceholder')}
+                    oninput={() => (recoveryError = null)}
+                    placeholder={t('santa.recoveryEmailPlaceholder')}
                     required
                     maxlength="255"
                     autocomplete="email"
@@ -1211,7 +1237,7 @@
                   />
                 </div>
                 {#if recoveryError}
-                  <p class="inline-error" role="alert">{$translator(recoveryError)}</p>
+                  <p class="inline-error" role="alert">{t(recoveryError)}</p>
                 {/if}
               </div>
 
@@ -1219,10 +1245,10 @@
                 <button
                   type="button"
                   class="btn btn-secondary"
-                  on:click={backFromRecovery}
+                  onclick={backFromRecovery}
                   disabled={requestingRecovery}
                 >
-                  {$translator('santa.backToDraw')}
+                  {t('santa.backToDraw')}
                 </button>
                 <button
                   type="submit"
@@ -1231,10 +1257,10 @@
                 >
                   {#if requestingRecovery}
                     <span class="spinner" aria-hidden="true"></span>
-                    <span>{$translator('santa.recoverySending')}</span>
+                    <span>{t('santa.recoverySending')}</span>
                   {:else}
                     <Mail size={16} aria-hidden="true" />
-                    <span>{$translator('santa.recoverySubmit')}</span>
+                    <span>{t('santa.recoverySubmit')}</span>
                   {/if}
                 </button>
               </div>
