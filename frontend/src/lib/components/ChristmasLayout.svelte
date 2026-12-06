@@ -54,6 +54,25 @@
     }));
   });
 
+  /** Papá Noel, la estela, la nieve y la guirnalda se pausan con esta clase. */
+  let paused = $state(false);
+
+  $effect(() => {
+    // Solo en navegador. La clase se añade al <html> (fuera del árbol de Svelte),
+    // así que no hay problema de hidratación.
+    const stored = localStorage.getItem('ss-animations-paused');
+    if (stored !== null) {
+      paused = stored === 'true';
+    }
+    document.documentElement.classList.toggle('animations-paused', paused);
+  });
+
+  function togglePause() {
+    paused = !paused;
+    document.documentElement.classList.toggle('animations-paused', paused);
+    localStorage.setItem('ss-animations-paused', String(paused));
+  }
+
   function handleAssignment(gameCode: string) {
     console.log('Amigos secretos asignados para:', gameCode);
   }
@@ -81,9 +100,27 @@
       {/each}
     </div>
 
-    <!-- Papá Noel en trineo: capa decorativa de fondo, fuera del flujo. -->
-    <div class="santa-layer" aria-hidden="true">
+    <!-- Papá Noel en trineo: capa decorativa de fondo, fuera del flujo.
+         Vuela de izquierda a derecha siempre activo (también en móvil).
+         La estela viaja con él: estrellas hijas del mismo elemento animado. -->
+    <div class="santa-sleigh" aria-hidden="true">
       <svg class="santa-svg" viewBox="0 0 200 110" focusable="false">
+        <defs>
+          <symbol id="star" viewBox="0 0 24 24">
+            <path d="M12 2l3 7 7 1-5 5 1 7L12 16l-7 1-5-5 7-1z" fill="currentColor"/>
+          </symbol>
+        </defs>
+
+        <!-- Estela: estrellas detrás del trineo (a la izquierda), cada una
+             más pequeña y tenue que la anterior. Viajan con el trineo. -->
+        <use href="#star" x="2" y="92" width="6" height="6" opacity="0.2" class="trail-star trail-1"/>
+        <use href="#star" x="10" y="90" width="8" height="8" opacity="0.3" class="trail-star trail-2"/>
+        <use href="#star" x="18" y="88" width="10" height="10" opacity="0.4" class="trail-star trail-3"/>
+        <use href="#star" x="2" y="84" width="6" height="6" opacity="0.2" class="trail-star trail-4"/>
+        <use href="#star" x="10" y="82" width="8" height="8" opacity="0.3" class="trail-star trail-5"/>
+        <use href="#star" x="18" y="80" width="10" height="10" opacity="0.4" class="trail-star trail-6"/>
+        <use href="#star" x="2" y="76" width="5" height="5" opacity="0.15" class="trail-star trail-7"/>
+
         <!-- Trineo base -->
         <path d="M28,94 Q60,88 92,94 Q124,88 152,94 L158,106 L22,106 Z" fill="#f2c14e" opacity="0.92"/>
         <path d="M22,106 L18,110 M158,106 L162,110" stroke="#8a5a00" stroke-width="2" fill="none"/>
@@ -97,9 +134,6 @@
         <!-- Reno derecho -->
         <path d="M136,90 L142,82 L148,86 L154,78" stroke="#f3e6d2" stroke-width="3" fill="none" stroke-linecap="round"/>
       </svg>
-      <div class="santa-track">
-        <div class="santa-arc"></div>
-      </div>
     </div>
   </div>
 
@@ -133,6 +167,15 @@
         {t('app.footer')}
         <span aria-hidden="true">·</span>
         <a href="/privacidad">{t('privacy.footerLink')}</a>
+        <span aria-hidden="true">·</span>
+        <button
+          class="btn-pause"
+          onclick={togglePause}
+          aria-pressed={paused}
+          aria-label={paused ? t('app.resumeAnimations') : t('app.pauseAnimations')}
+        >
+          {paused ? t('app.resumeAnimations') : t('app.pauseAnimations')}
+        </button>
       </p>
     </footer>
   </div>
@@ -329,57 +372,55 @@
   }
 
   /* ======================== Papá Noel en trineo ======================== */
-  /* Capa decorativa de fondo, fuera del flujo. Nunca empuja nada. */
-  .santa-layer {
+  /* Capa decorativa de fondo, fuera del flujo. Vuela de izquierda a derecha,
+     siempre activo (también en móvil). Va por debajo del contenido. */
+  .santa-sleigh {
     position: fixed;
-    inset: 0;
-    overflow: hidden;
+    top: 8vh;
+    left: 0;
+    width: 120px;
+    height: auto;
+    opacity: 0.8; /* algo translúcido para no competir con la lectura */
     pointer-events: none;
     z-index: var(--z-santa);
-    /* El trineo vuela por una franja alta del cielo, lejos del formulario. */
-    clip-path: inset(0 0 70% 0);
+    /* Empieza fuera de pantalla a la izquierda; la animación lo lleva a la derecha. */
+    transform: translateX(-140px);
+    /* Solo este elemento lleva will-change: nunca uno por estrella. */
+    will-change: transform;
+    animation:
+      santa-fly 13s linear 6s infinite,   /* ~9 s de vuelo, ~4 s de reposo */
+      santa-arc 13s ease-in-out 6s infinite;
   }
 
   .santa-svg {
-    position: absolute;
-    width: 120px;
+    width: 100%;
     height: auto;
-    top: 8vh;
-    left: -140px; /* empieza fuera de pantalla, a la izquierda */
-    will-change: transform;
-    animation:
-      santa-fly 10s linear 6s infinite,   /* primer vuelo tras ~6 s */
-      santa-arc 10s ease-in-out 6s infinite;
+    display: block;
   }
 
-  /* El contenedor del arco sube y baja mientras el trineo avanza lateralmente. */
-  .santa-track {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100%;
-    will-change: transform;
+  /* Estela: estrellas hijas del mismo elemento animado, siguen el arco
+     automáticamente. Parpadeo escalonado con 3 keyframes compartidos. */
+  .trail-star {
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
   }
-
-  .santa-arc {
-    position: absolute;
-    top: 8vh;
-    left: -140px;
-    width: 120px;
-    height: auto;
-    will-change: transform;
-  }
+  .trail-1 { animation: twinkle-1 3s ease-in-out infinite; }
+  .trail-2 { animation: twinkle-2 3.4s ease-in-out infinite 0.6s; }
+  .trail-3 { animation: twinkle-3 2.8s ease-in-out infinite 1.2s; }
+  .trail-4 { animation: twinkle-1 3.1s ease-in-out infinite 1.8s; }
+  .trail-5 { animation: twinkle-2 2.9s ease-in-out infinite 2.4s; }
+  .trail-6 { animation: twinkle-3 3.3s ease-in-out infinite 3s; }
+  .trail-7 { animation: twinkle-1 2.7s ease-in-out infinite 3.6s; }
 
   @keyframes santa-fly {
     0% {
-      transform: translateX(0);
+      transform: translateX(-140px);
     }
-    88% {
-      transform: translateX(calc(100vw + 140px));
+    69% {
+      transform: translateX(100vw);
     }
     100% {
-      transform: translateX(calc(100vw + 140px));
+      transform: translateX(100vw);
     }
   }
 
@@ -401,37 +442,70 @@
     }
   }
 
-  /* Pausa cuando el panel está abierto (la pestaña oculta se gestiona igual que
-     la nieve, vía la misma regla global en app.css si se necesita). */
-  :global(html.modal-open) .santa-svg,
-  :global(html.modal-open) .santa-arc {
+  @keyframes twinkle-1 {
+    0%, 100% { opacity: 0.2; }
+    50% { opacity: 0.6; }
+  }
+  @keyframes twinkle-2 {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.8; }
+  }
+  @keyframes twinkle-3 {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 0.9; }
+  }
+
+  /* Pausa cuando el panel Santa está abierto (cubre el cielo, ahorra batería). */
+  :global(html.modal-open) .santa-sleigh,
+  :global(html.modal-open) .santa-svg {
     animation-play-state: paused !important;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .santa-svg,
-    .santa-arc {
-      animation: none !important;
-      /* Queda quieto y visible en un hueco del cielo. */
-      transform: translateX(10vw) translateY(6vh);
-    }
+  /* Pausa global elegida por el visitante (WCAG 2.2.2): Papá Noel, estela,
+     nieve y guirnalda quedan visibles y quietas. */
+  :global(html.animations-paused) .santa-sleigh,
+  :global(html.animations-paused) .santa-svg,
+  :global(html.animations-paused) .trail-star,
+  :global(html.animations-paused) .snowflake {
+    animation-play-state: paused !important;
   }
 
-  /* En móvil reducimos el tamaño y la velocidad; si no hay carril libre, quieto. */
+  /* Móvil: trineo más pequeño (~72 px) y translúcido. */
   @media (max-width: 479px) {
-    .santa-svg,
-    .santa-arc {
-      width: 70px;
+    .santa-sleigh {
+      width: 72px;
       top: 6vh;
+      opacity: 0.75;
     }
   }
 
   @media (min-width: 640px) {
-    .santa-svg,
-    .santa-arc {
+    .santa-sleigh {
       width: 140px;
       top: 10vh;
     }
+  }
+
+  /* Botón de pausa en el pie: mismo formato que el enlace de Privacidad. */
+  .btn-pause {
+    background: transparent;
+    border: none;
+    color: var(--cream-200);
+    font: inherit;
+    font-size: 0.76rem;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: rgba(243, 230, 210, 0.45);
+    text-underline-offset: 3px;
+  }
+  .btn-pause:hover {
+    text-decoration-color: var(--cream-100);
+  }
+  .btn-pause[aria-pressed="true"] {
+    color: var(--gold-300);
+    text-decoration-color: rgba(242, 193, 78, 0.45);
   }
 
   @media (max-width: 479px) {
@@ -489,13 +563,6 @@
 
     .brand-title {
       font-size: 0.88rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .snowflake {
-      animation: none !important;
-      opacity: 0.45 !important;
     }
   }
 </style>
