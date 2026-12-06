@@ -119,7 +119,7 @@
     const vy = (Math.random() - 0.5) * 0.15 - 0.05;
 
     // Mostly small dots, occasional slightly larger sparkles.
-    const size = Math.random() > 0.9 ? 2 + Math.random() : 0.8 + Math.random() * 1.2;
+    const size = Math.random() > 0.9 ? 1.5 + Math.random() * 0.75 : 0.6 + Math.random() * 0.9;
 
     // Lifetime around 3.5s with variation.
     const lifetime = TRAIL_DURATION * (0.7 + Math.random() * 0.6);
@@ -162,7 +162,7 @@
 
     ctx.strokeStyle = color;
     ctx.globalAlpha = opacity;
-    ctx.lineWidth = Math.max(0.8, size * 0.18);
+    ctx.lineWidth = Math.max(0.3, size * 0.2);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
