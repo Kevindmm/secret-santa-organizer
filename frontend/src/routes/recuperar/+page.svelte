@@ -95,7 +95,7 @@
 
 <ChristmasLayout title={t('reset.layoutTitle')}>
   <section class="reset-wrap">
-    <div class="reset-card glass-card" aria-live="polite">
+    <div class="reset-card paper envelope" aria-live="polite">
       {#if viewState === 'loading'}
         <div class="state">
           <span class="spinner state-spinner" aria-hidden="true"></span>
@@ -103,7 +103,7 @@
         </div>
       {:else if viewState === 'form'}
         <div class="state">
-          <span class="state-mark success" aria-hidden="true">
+          <span class="state-mark seal seal-amber pop-in" aria-hidden="true">
             <LockKeyhole size={30} strokeWidth={2.2} />
           </span>
           <p class="eyebrow">{t('reset.eyebrow')}</p>
@@ -168,7 +168,7 @@
         </div>
       {:else if viewState === 'success'}
         <div class="state">
-          <span class="state-mark success" aria-hidden="true">
+          <span class="state-mark seal seal-pine pop-in" aria-hidden="true">
             <Check size={30} strokeWidth={2.2} />
           </span>
           <p class="eyebrow">{t('reset.successEyebrow')}</p>
@@ -181,7 +181,7 @@
         </div>
       {:else}
         <div class="state">
-          <span class="state-mark error" aria-hidden="true">
+          <span class="state-mark seal seal-amber pop-in" aria-hidden="true">
             <AlertCircle size={30} strokeWidth={2.2} />
           </span>
 
@@ -225,6 +225,8 @@
     width: 100%;
     max-width: 520px;
     padding: 1.5rem 1.2rem;
+    border-radius: var(--radius-lg);
+    animation: fade-up 0.45s var(--ease-out) both;
   }
 
   .state {
@@ -237,34 +239,33 @@
     margin: 0.4rem auto 1rem;
   }
 
+  /* Sello de lacre: un material por resultado. */
   .state-mark {
     display: grid;
     place-items: center;
     width: 62px;
     height: 62px;
     margin: 0 auto 0.9rem;
-    border-radius: 22px;
+    color: var(--cream-100);
+    border: 1px dashed rgba(255, 246, 232, 0.55);
+    border-radius: 50%;
   }
 
-  .state-mark.success {
-    color: #bdf6da;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.22), transparent 55%),
-      linear-gradient(145deg, rgba(102, 199, 154, 0.3), rgba(45, 122, 85, 0.18));
-    border: 1px solid rgba(102, 199, 154, 0.35);
-    box-shadow: 0 16px 36px -18px rgba(102, 199, 154, 0.65);
+  .seal-pine {
+    background: linear-gradient(145deg, var(--pine-500), var(--pine-700));
+    box-shadow: 0 16px 36px -18px rgba(31, 90, 70, 0.65);
   }
 
-  .state-mark.error {
-    color: #ffd7a3;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.16), transparent 55%),
-      linear-gradient(145deg, rgba(233, 203, 123, 0.24), rgba(150, 96, 40, 0.16));
-    border: 1px solid rgba(233, 203, 123, 0.35);
+  .seal-amber {
+    color: var(--ink-900);
+    background: linear-gradient(145deg, var(--gold-300), var(--gold-400));
+    border-color: rgba(138, 90, 0, 0.35);
+    box-shadow: 0 16px 36px -18px rgba(138, 90, 0, 0.55);
   }
 
   .state h1 {
     margin: 0.35rem 0 0.55rem;
+    color: var(--ink-900);
     font-size: clamp(1.35rem, 5.5vw, 1.75rem);
     font-weight: 750;
     line-height: 1.15;
@@ -275,7 +276,7 @@
   .state-lede {
     max-width: 42ch;
     margin: 0 auto;
-    color: var(--text-soft);
+    color: rgba(16, 24, 32, 0.72);
     font-size: 0.88rem;
     line-height: 1.55;
   }
@@ -287,7 +288,7 @@
 
   .inline-error {
     margin: -0.35rem 0 0.8rem;
-    color: #ffc9c5;
+    color: #7a1018;
     font-size: 0.78rem;
     line-height: 1.4;
   }

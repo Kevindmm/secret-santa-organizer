@@ -35,6 +35,10 @@
   let gameName = $state('');
   let participantName = $state('');
 
+  // El lacre cambia de material: pino al confirmar, cranberry cuando el
+  // sorteo ya estaba hecho, ámbar cuando el enlace caducó o no vale.
+  const sealTone = $derived(viewState === 'draw-done' ? 'seal-cranberry' : 'seal-amber');
+
   // The confirmation token travels in the query string and is sent from the
   // browser, so it never reaches the server logs as part of a GET.
   $effect(() => {
@@ -81,7 +85,7 @@
 
 <ChristmasLayout title={t('confirm.layoutTitle')}>
   <section class="confirm-wrap">
-    <div class="confirm-card glass-card" aria-live="polite">
+    <div class="confirm-card paper envelope" aria-live="polite">
       {#if viewState === 'loading'}
         <div class="state">
           <span class="spinner state-spinner" aria-hidden="true"></span>
@@ -90,7 +94,7 @@
         </div>
       {:else if viewState === 'confirmed'}
         <div class="state">
-          <span class="state-mark success" aria-hidden="true">
+          <span class="state-mark seal seal-pine pop-in" aria-hidden="true">
             <Check size={30} strokeWidth={2.2} />
           </span>
           <p class="eyebrow">{t('confirm.confirmedEyebrow')}</p>
@@ -140,7 +144,7 @@
         </div>
       {:else}
         <div class="state">
-          <span class="state-mark error" aria-hidden="true">
+          <span class="state-mark {sealTone} pop-in" aria-hidden="true">
             {#if viewState === 'draw-done'}
               <Clock size={30} strokeWidth={2.2} />
             {:else}
@@ -202,6 +206,8 @@
     width: 100%;
     max-width: 520px;
     padding: 1.5rem 1.2rem;
+    border-radius: var(--radius-lg);
+    animation: fade-up 0.45s var(--ease-out) both;
   }
 
   .state {
@@ -214,34 +220,38 @@
     margin: 0.4rem auto 1rem;
   }
 
+  /* Sello de lacre: un material por resultado. */
   .state-mark {
     display: grid;
     place-items: center;
     width: 62px;
     height: 62px;
     margin: 0 auto 0.9rem;
-    border-radius: 22px;
+    color: var(--cream-100);
+    border: 1px dashed rgba(255, 246, 232, 0.55);
+    border-radius: 50%;
   }
 
-  .state-mark.success {
-    color: #bdf6da;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.22), transparent 55%),
-      linear-gradient(145deg, rgba(102, 199, 154, 0.3), rgba(45, 122, 85, 0.18));
-    border: 1px solid rgba(102, 199, 154, 0.35);
-    box-shadow: 0 16px 36px -18px rgba(102, 199, 154, 0.65);
+  .seal-pine {
+    background: linear-gradient(145deg, var(--pine-500), var(--pine-700));
+    box-shadow: 0 16px 36px -18px rgba(31, 90, 70, 0.65);
   }
 
-  .state-mark.error {
-    color: #ffd7a3;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.16), transparent 55%),
-      linear-gradient(145deg, rgba(233, 203, 123, 0.24), rgba(150, 96, 40, 0.16));
-    border: 1px solid rgba(233, 203, 123, 0.35);
+  .seal-cranberry {
+    background: linear-gradient(145deg, var(--cranberry-600), var(--cranberry-700));
+    box-shadow: 0 16px 36px -18px rgba(142, 24, 35, 0.6);
+  }
+
+  .seal-amber {
+    color: var(--ink-900);
+    background: linear-gradient(145deg, var(--gold-300), var(--gold-400));
+    border-color: rgba(138, 90, 0, 0.35);
+    box-shadow: 0 16px 36px -18px rgba(138, 90, 0, 0.55);
   }
 
   .state h1 {
     margin: 0.35rem 0 0.55rem;
+    color: var(--ink-900);
     font-size: clamp(1.35rem, 5.5vw, 1.75rem);
     font-weight: 750;
     line-height: 1.15;
@@ -252,13 +262,13 @@
   .state-lede {
     max-width: 42ch;
     margin: 0 auto;
-    color: var(--text-soft);
+    color: rgba(16, 24, 32, 0.72);
     font-size: 0.88rem;
     line-height: 1.55;
   }
 
   .state-lede strong {
-    color: var(--text);
+    color: var(--ink-900);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
@@ -272,14 +282,14 @@
   }
 
   .pill-row .chip :global(svg) {
-    color: var(--gold);
+    color: var(--amber-700);
   }
 
   .info-card {
     padding: 1rem;
     margin: 1.35rem 0;
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.075);
+    background: rgba(255, 255, 255, 0.42);
+    border: 1px solid rgba(16, 24, 32, 0.14);
     border-radius: var(--radius-lg);
     text-align: left;
   }
@@ -289,13 +299,13 @@
     align-items: center;
     gap: 0.45rem;
     margin: 0 0 0.8rem;
-    color: var(--text);
+    color: var(--ink-900);
     font-size: 0.9rem;
     font-weight: 650;
   }
 
   .info-card h2 :global(svg) {
-    color: var(--gold);
+    color: var(--amber-700);
   }
 
   .info-card ol {
@@ -310,7 +320,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.6rem;
-    color: var(--text-soft);
+    color: rgba(16, 24, 32, 0.72);
     font-size: 0.81rem;
     line-height: 1.45;
   }
@@ -321,8 +331,8 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    color: var(--gold);
-    background: var(--gold-soft);
+    color: var(--amber-700);
+    background: rgba(242, 193, 78, 0.28);
     border-radius: 50%;
     font-size: 0.68rem;
     font-weight: 700;

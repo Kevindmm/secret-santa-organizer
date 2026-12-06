@@ -530,7 +530,11 @@ h3 {
   line-height: 1.35;
 }
 
+/* El enlace en línea conserva su sitio pero amplía el área táctil. */
 .privacy-link {
+  display: inline-block;
+  padding-block: 15px;
+  margin-block: -15px;
   color: var(--gold);
   text-decoration: underline;
   text-underline-offset: 2px;

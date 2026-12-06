@@ -1844,7 +1844,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    min-height: 42px;
+    min-height: 44px;
     padding: 0.4rem 0.75rem;
     color: #ffc9c5;
     background: rgba(240, 122, 116, 0.1);

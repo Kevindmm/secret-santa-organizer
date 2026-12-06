@@ -12,7 +12,7 @@
 
 <ChristmasLayout title={t('privacy.layoutTitle')}>
   <section class="privacy-wrap">
-    <article class="privacy-card glass-card">
+    <article class="privacy-card paper">
       <header class="privacy-header">
         <span class="privacy-mark" aria-hidden="true">
           <ShieldCheck size={26} strokeWidth={2.1} />
@@ -93,8 +93,10 @@
     padding: 2rem 1rem 4.5rem;
   }
 
+  /* Documento legal: medida de 68 caracteres y separadores de tinta. */
   .privacy-card {
     padding: clamp(1.4rem, 5vw, 3rem);
+    border-radius: var(--radius-lg);
   }
 
   .privacy-header {
@@ -104,7 +106,7 @@
     gap: 0.55rem;
     padding-bottom: 1.4rem;
     margin-bottom: 1.5rem;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid rgba(16, 24, 32, 0.18);
   }
 
   .privacy-mark {
@@ -115,9 +117,9 @@
     height: 48px;
     margin-bottom: 0.35rem;
     border-radius: 50%;
-    color: var(--gold);
-    background: var(--gold-soft);
-    border: 1px solid rgba(233, 203, 123, 0.28);
+    color: var(--cranberry-700);
+    background: rgba(179, 32, 46, 0.08);
+    border: 1px solid rgba(179, 32, 46, 0.18);
   }
 
   .privacy-header .eyebrow {
@@ -126,44 +128,50 @@
 
   .privacy-header h1 {
     margin: 0;
+    color: var(--ink-900);
     font-size: clamp(1.7rem, 4.5vw, 2.4rem);
     line-height: 1.15;
   }
 
   .updated {
     margin: 0;
-    color: var(--muted);
+    color: rgba(16, 24, 32, 0.6);
     font-size: 0.85rem;
   }
 
   .intro {
+    max-width: 68ch;
     margin: 0;
-    color: var(--text-soft);
+    color: rgba(16, 24, 32, 0.78);
     line-height: 1.7;
   }
 
   .privacy-section {
-    margin-top: 1.7rem;
+    max-width: 68ch;
+    padding-top: 1.5rem;
+    margin-top: 1.5rem;
+    border-top: 1px solid rgba(16, 24, 32, 0.12);
   }
 
   .privacy-section h2 {
     margin: 0 0 0.6rem;
     font-size: 1.1rem;
     line-height: 1.25;
-    color: var(--text);
+    color: var(--ink-900);
   }
 
   .privacy-section p {
     margin: 0.45rem 0 0;
-    color: var(--text-soft);
+    color: rgba(16, 24, 32, 0.78);
     line-height: 1.68;
   }
 
   .legal-note {
+    max-width: 68ch;
     margin: 2rem 0 0;
     padding-top: 1.2rem;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
+    border-top: 1px solid rgba(16, 24, 32, 0.18);
+    color: rgba(16, 24, 32, 0.62);
     font-size: 0.85rem;
     line-height: 1.6;
   }
@@ -172,6 +180,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+    min-height: 44px;
     margin-top: 1.6rem;
     text-decoration: none;
   }
@@ -182,7 +191,8 @@
     }
 
     .privacy-section {
-      margin-top: 1.45rem;
+      padding-top: 1.25rem;
+      margin-top: 1.25rem;
     }
   }
 </style>

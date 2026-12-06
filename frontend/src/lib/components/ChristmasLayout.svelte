@@ -290,6 +290,9 @@
   }
 
   .app-footer a {
+    display: inline-block;
+    padding-block: 15px;
+    margin-block: -15px;
     color: var(--cream-200);
     text-decoration-color: rgba(243, 230, 210, 0.45);
     text-underline-offset: 3px;
