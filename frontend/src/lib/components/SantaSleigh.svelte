@@ -100,8 +100,9 @@
   }
 
   function updateFlightRotation(flight: HTMLElement) {
-    const x = Number(gsap.getProperty(flight, 'x'));
-    const y = Number(gsap.getProperty(flight, 'y'));
+    const rect = flight.getBoundingClientRect();
+    const x = rect.left;
+    const y = rect.top;
 
     if (previousX !== null && previousY !== null) {
       const dx = x - previousX;
