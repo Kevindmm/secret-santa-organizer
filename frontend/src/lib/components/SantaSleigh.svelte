@@ -314,7 +314,10 @@
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p1, type: 'thru', autoRotate: false },
+      motionPath: { path: p1, type: 'thru', autoRotate: true },
+      modifiers: {
+        rotation: (rotation) => gsap.utils.clamp(-12, 12, rotation)
+      },
     });
 
     flightTl.call(clearTrail);
@@ -322,7 +325,10 @@
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p2, type: 'thru', autoRotate: false },
+      motionPath: { path: p2, type: 'thru', autoRotate: true },
+      modifiers: {
+        rotation: (rotation) => gsap.utils.clamp(-12, 12, rotation)
+      },
     });
 
     flightTl.call(clearTrail);
@@ -330,7 +336,10 @@
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p3, type: 'thru', autoRotate: false },
+      motionPath: { path: p3, type: 'thru', autoRotate: true },
+      modifiers: {
+        rotation: (rotation) => gsap.utils.clamp(-12, 12, rotation)
+      },
     });
 
     flightTl.call(clearTrail);
@@ -338,7 +347,10 @@
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p4, type: 'thru', autoRotate: false },
+      motionPath: { path: p4, type: 'thru', autoRotate: true },
+      modifiers: {
+        rotation: (rotation) => gsap.utils.clamp(-12, 12, rotation)
+      },
     });
 
     // Size and prepare the trail canvas before starting the ticker.
