@@ -47,35 +47,68 @@
 
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
-    const sleighW = art.offsetWidth || 140;
-    const sleighH = art.offsetHeight || 70;
+    const sleighW = art.offsetWidth || 190;
 
-    // Broad sweeping curve: start outside left edge near top,
-    // sweep down through the middle, exit outside right edge near bottom.
-    // No yoyo: Santa always flies left to right, never backwards.
-    const startX = -sleighW;
-    const endX = viewportW;
-    const yTop = viewportH * 0.10;
-    const yBottom = viewportH * 0.90;
-
-    const points = [
-      { x: startX, y: yTop },
-      { x: viewportW * 0.20, y: yTop * 1.15 },
-      { x: viewportW * 0.50, y: (yTop + yBottom) * 0.5 },
-      { x: viewportW * 0.80, y: yBottom * 0.90 },
-      { x: endX, y: yBottom },
+    // Four consecutive left-to-right passes, each covering the full viewport.
+    // Repositioning between passes happens instantly while the sleigh is
+    // completely outside the viewport, so there is no visible teleportation.
+    const p1 = [
+      { x: -sleighW, y: viewportH * 0.10 },
+      { x: viewportW * 0.25, y: viewportH * 0.06 },
+      { x: viewportW * 0.65, y: viewportH * 0.13 },
+      { x: viewportW + sleighW, y: viewportH * 0.22 },
+    ];
+    const p2 = [
+      { x: -sleighW, y: viewportH * 0.38 },
+      { x: viewportW * 0.25, y: viewportH * 0.30 },
+      { x: viewportW * 0.70, y: viewportH * 0.43 },
+      { x: viewportW + sleighW, y: viewportH * 0.52 },
+    ];
+    const p3 = [
+      { x: -sleighW, y: viewportH * 0.70 },
+      { x: viewportW * 0.30, y: viewportH * 0.62 },
+      { x: viewportW * 0.70, y: viewportH * 0.78 },
+      { x: viewportW + sleighW, y: viewportH * 0.90 },
+    ];
+    const p4 = [
+      { x: -sleighW, y: viewportH * 0.88 },
+      { x: viewportW * 0.30, y: viewportH * 0.96 },
+      { x: viewportW * 0.70, y: viewportH * 0.82 },
+      { x: viewportW + sleighW, y: viewportH * 0.72 },
     ];
 
-    // Main flight: left -> right only, infinite, no autoRotate.
+    // Main flight timeline: 4 independent passes, repeated infinitely.
+    // Each pass is a separate motionPath segment so there are no diagonal
+    // connections between passes. Repositioning uses tl.set() with zero
+    // duration, executed while the sleigh is outside the viewport.
     flightTl = gsap.timeline({ repeat: -1 });
+
+    flightTl.set(flight, { x: -sleighW, y: viewportH * 0.10 });
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: {
-        path: points,
-        type: 'thru',
-        autoRotate: false,
-      }
+      motionPath: { path: p1, type: 'thru', autoRotate: false },
+    });
+
+    flightTl.set(flight, { x: -sleighW, y: viewportH * 0.38 });
+    flightTl.to(flight, {
+      duration: 16,
+      ease: 'none',
+      motionPath: { path: p2, type: 'thru', autoRotate: false },
+    });
+
+    flightTl.set(flight, { x: -sleighW, y: viewportH * 0.70 });
+    flightTl.to(flight, {
+      duration: 16,
+      ease: 'none',
+      motionPath: { path: p3, type: 'thru', autoRotate: false },
+    });
+
+    flightTl.set(flight, { x: -sleighW, y: viewportH * 0.88 });
+    flightTl.to(flight, {
+      duration: 16,
+      ease: 'none',
+      motionPath: { path: p4, type: 'thru', autoRotate: false },
     });
 
     // Subtle independent float on the inner art element only (orientation fixed).
