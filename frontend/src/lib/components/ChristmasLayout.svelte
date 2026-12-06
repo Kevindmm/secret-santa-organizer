@@ -387,9 +387,7 @@
     transform: translateX(-140px);
     /* Solo este elemento lleva will-change: nunca uno por estrella. */
     will-change: transform;
-    animation:
-      santa-fly 13s linear 6s infinite,   /* ~9 s de vuelo, ~4 s de reposo */
-      santa-arc 13s ease-in-out 6s infinite;
+    animation: santa-fly 13s linear 6s infinite;   /* ~9 s de vuelo, ~4 s de reposo */
   }
 
   .santa-svg {
@@ -414,19 +412,7 @@
 
   @keyframes santa-fly {
     0% {
-      transform: translateX(-140px);
-    }
-    69% {
-      transform: translateX(100vw);
-    }
-    100% {
-      transform: translateX(100vw);
-    }
-  }
-
-  @keyframes santa-arc {
-    0% {
-      transform: translateY(0) scale(1);
+      transform: translateX(-140px) translateY(0) scale(1);
     }
     25% {
       transform: translateY(-14vh) scale(1.02);
@@ -434,11 +420,11 @@
     50% {
       transform: translateY(0) scale(1);
     }
-    75% {
-      transform: translateY(-10vh) scale(1.01);
+    69% {
+      transform: translateX(100vw) translateY(-10vh) scale(1.01);
     }
     100% {
-      transform: translateY(0) scale(1);
+      transform: translateX(100vw) translateY(0) scale(1);
     }
   }
 
