@@ -647,45 +647,48 @@
       <path d="M533 94q8-11 6-24m-2 12l9-7" stroke="#D8C09A" stroke-width="5" fill="none"/>
     </g>
 
-    <!-- Sleigh runners -->
-    <g stroke="#F2C14E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M91 195Q112 218 162 215H313Q349 215 362 194"/>
-      <path d="M107 203l-13 12"/>
+    <!-- Sleigh runners (elegant curved runners) -->
+    <g stroke="#F2C14E" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M88 196Q108 220 160 218Q200 216 240 212Q290 206 330 196Q350 188 365 178"/>
+      <path d="M104 204l-14 14"/>
     </g>
-    <path d="M112 190Q127 205 165 205H313Q338 205 352 187" stroke="#70452E" stroke-width="3" stroke-linecap="round"/>
+    <g stroke="#70452E" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M109 191Q124 206 162 208Q202 208 242 204Q292 198 332 188Q352 180 367 170"/>
+    </g>
 
     <!-- Sleigh body -->
-    <path d="M112 139Q170 119 242 126Q302 130 342 151L359 180Q323 197 251 197H151Q119 191 106 171Z" fill="url(#sleigh-red)" stroke="#791C2B" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M113 143Q204 124 337 155" stroke="#F2C14E" stroke-width="5" stroke-linecap="round"/>
-    <path d="M130 174Q219 188 342 170" stroke="#F2C14E" stroke-width="3" opacity=".8"/>
-    <path d="M150 143l15 44m137-46l-6 49" stroke="#F2C14E" stroke-width="3" opacity=".55"/>
-    <circle cx="174" cy="160" r="5" fill="#FFF6E8"/>
-    <circle cx="310" cy="163" r="5" fill="#FFF6E8"/>
+    <path d="M108 136Q166 116 238 124Q298 128 338 150L355 179Q321 196 249 196H149Q117 188 104 168Z" fill="url(#sleigh-red)" stroke="#791C2B" stroke-width="4" stroke-linejoin="round"/>
+    <!-- Decorative gold trim on sleigh body -->
+    <path d="M109 140Q160 122 234 130Q306 134 344 156" stroke="#F2C14E" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <path d="M126 171Q215 185 338 168" stroke="#F2C14E" stroke-width="3" opacity=".85" fill="none"/>
+    <path d="M146 140l16 46m140-44l-7 50" stroke="#F2C14E" stroke-width="3" opacity=".55" fill="none"/>
+    <circle cx="170" cy="158" r="5" fill="#FFF6E8"/>
+    <circle cx="306" cy="161" r="5" fill="#FFF6E8"/>
 
     <!-- Santa's coat -->
-    <path d="M184 111Q190 82 220 79Q256 75 274 108L282 150H179Z" fill="url(#santa-red)" stroke="#791C2B" stroke-width="3"/>
-    <path d="M190 117Q230 133 274 117" stroke="#FFF6E8" stroke-width="9" stroke-linecap="round"/>
-    <path d="M180 145H282" stroke="#F2C14E" stroke-width="5"/>
-    <rect x="225" y="137" width="17" height="14" rx="3" fill="#F2C14E"/>
-    <rect x="231" y="139" width="5" height="10" rx="1" fill="#8E1728"/>
+    <path d="M180 108Q186 79 216 76Q252 72 270 105L278 147H175Z" fill="url(#santa-red)" stroke="#791C2B" stroke-width="3"/>
+    <path d="M186 114Q226 130 270 114" stroke="#FFF6E8" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <path d="M176 142H278" stroke="#F2C14E" stroke-width="5" fill="none"/>
+    <rect x="221" y="134" width="19" height="15" rx="4" fill="#F2C14E"/>
+    <rect x="227" y="136" width="6" height="11" rx="1" fill="#8E1728"/>
 
     <!-- Santa's face and beard -->
-    <circle cx="231" cy="76" r="25" fill="#F2C6A0" stroke="#9D6348" stroke-width="2"/>
-    <path d="M207 80Q208 112 231 115Q256 111 256 79Q249 96 231 97Q214 96 207 80Z" fill="#FFF6E8"/>
-    <path d="M215 79Q220 73 226 79M237 79Q243 73 248 79" stroke="#70452E" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="224" cy="82" r="2" fill="#30241D"/>
-    <circle cx="241" cy="82" r="2" fill="#30241D"/>
-    <path d="M228 91q4 4 8 0" stroke="#B36B55" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="227" cy="73" r="26" fill="#F2C6A0" stroke="#9D6348" stroke-width="2"/>
+    <path d="M203 77Q204 109 227 112Q252 108 252 76Q245 93 227 94Q210 93 203 77Z" fill="#FFF6E8"/>
+    <path d="M211 76Q216 70 222 76M233 76Q239 70 244 76" stroke="#70452E" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle cx="220" cy="79" r="2.2" fill="#30241D"/>
+    <circle cx="237" cy="79" r="2.2" fill="#30241D"/>
+    <path d="M224 88q5 5 10 0" stroke="#B36B55" stroke-width="2" stroke-linecap="round" fill="none"/>
 
     <!-- Santa's hat -->
-    <path d="M207 65Q208 25 245 30Q264 34 266 59Q245 50 231 60Z" fill="#B3202E" stroke="#791C2B" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M206 63Q230 53 263 62" stroke="#FFF6E8" stroke-width="11" stroke-linecap="round"/>
-    <circle cx="265" cy="30" r="9" fill="#FFF6E8"/>
+    <path d="M203 62Q204 22 241 27Q260 31 262 56Q241 47 227 57Z" fill="#B3202E" stroke="#791C2B" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M202 60Q226 50 259 59" stroke="#FFF6E8" stroke-width="11" stroke-linecap="round" fill="none"/>
+    <circle cx="263" cy="27" r="10" fill="#FFF6E8"/>
 
     <!-- Gift sack -->
-    <path d="M278 105Q294 91 312 103Q329 119 316 144Q299 151 279 137Z" fill="#F2C14E" stroke="#A8782E" stroke-width="3"/>
-    <path d="M281 111q17 8 34 0" stroke="#FFF6E8" stroke-width="3" stroke-linecap="round"/>
-    <path d="M294 106q-4-12 5-17q11 6 6 17" stroke="#A8782E" stroke-width="3" fill="none"/>
+    <path d="M274 102Q290 88 308 100Q325 116 312 141Q295 148 275 134Z" fill="#F2C14E" stroke="#A8782E" stroke-width="3"/>
+    <path d="M277 108q18 8 36 0" stroke="#FFF6E8" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <path d="M290 103q-4-13 6-18q12 7 7 18" stroke="#A8782E" stroke-width="3" fill="none"/>
     </g>
   </svg>
   </div>
