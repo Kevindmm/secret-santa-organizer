@@ -168,10 +168,10 @@
     const vy = (Math.random() - 0.5) * 0.12 - 0.04;
 
     // Occasional larger "streak" particles for a sense of speed.
-    const isStreak = Math.random() > 0.82;
+    const isStreak = Math.random() > 0.8;
     const size = isStreak
-      ? 1.2 + Math.random() * 2.2
-      : 0.5 + Math.random() * 1.6;
+      ? 2.5 + Math.random() * 4
+      : 1.2 + Math.random() * 2.5;
 
     const lifetime = 2200 + Math.random() * 2200;
 
@@ -214,14 +214,14 @@
     opacity: number,
     rotation: number
   ) {
-    const armLength = size * 1.4;
-    const branchLength = size * 0.6;
-    const branchOffset = size * 0.75;
+    const armLength = size * 1.8;
+    const branchLength = size * 0.8;
+    const branchOffset = size * 0.9;
     const branchAngle = Math.PI / 6;
 
     ctx.strokeStyle = color;
     ctx.globalAlpha = opacity;
-    ctx.lineWidth = Math.max(0.2, size * 0.14);
+    ctx.lineWidth = Math.max(0.4, size * 0.2);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.save();
@@ -293,9 +293,9 @@
       ctx.lineJoin = 'round';
 
       if (p.streak) {
-        // Short speed line behind the particle, pointing opposite to drift.
-        const streakLen = p.size * 2.2;
-        ctx.lineWidth = Math.max(0.4, p.size * 0.2);
+        // Longer, thicker speed line behind the particle.
+        const streakLen = p.size * 3;
+        ctx.lineWidth = Math.max(0.8, p.size * 0.3);
         ctx.beginPath();
         ctx.moveTo(px, py);
         ctx.lineTo(px - p.velocityX * streakLen, py - p.velocityY * streakLen);
@@ -329,10 +329,10 @@
     const art = artEl;
     if (!flight || !art) return;
 
-    // Rotation lives on the art element (which holds the SVG) so the
-    // sleigh illustration pitches up/down with the flight direction.
-    // floatTl animates `y` on the same element; GSAP merges both into one transform.
-    rotationSetter = gsap.quickSetter(art, 'rotation', 'deg') as (value: number) => void;
+    // Rotation lives on the flight element (which GSAP MotionPath already
+    // animates), while floatTl animates only `y` on the inner art element.
+    // Keeping them on separate elements avoids transform conflicts / stutter.
+    rotationSetter = gsap.quickSetter(flight, 'rotation', 'deg') as (value: number) => void;
 
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
