@@ -19,10 +19,8 @@
 
   let flightEl: HTMLElement | null = null;
   let artEl: HTMLElement | null = null;
-  let pathSvgEl: SVGSVGElement | null = null;
   let flightTl: gsap.core.Timeline | null = null;
   let floatTl: gsap.core.Timeline | null = null;
-  let motionPathEl: SVGPathElement | null = null;
   let resizeListener: (() => void) | null = null;
 
   function cleanup() {
@@ -33,10 +31,6 @@
     if (floatTl) {
       floatTl.kill();
       floatTl = null;
-    }
-    if (motionPathEl && motionPathEl.parentNode) {
-      motionPathEl.parentNode.removeChild(motionPathEl);
-      motionPathEl = null;
     }
     if (resizeListener) {
       window.removeEventListener('resize', resizeListener);
@@ -49,29 +43,38 @@
 
     const flight = flightEl;
     const art = artEl;
-    const pathSvg = pathSvgEl;
-    if (!flight || !art || !pathSvg) return;
+    if (!flight || !art) return;
 
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    // Normalized coordinates: -1 = off-screen left, 2 = off-screen right,
-    // 0.1 = 10vh vertical position (matches top: 10vh design).
-    // No vh/vw units inside path data.
-    path.setAttribute('d', 'M -1,0.1 L 2,0.1');
-    pathSvg.appendChild(path);
-    motionPathEl = path;
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+    const sleighW = art.offsetWidth || 140;
+    const sleighH = art.offsetHeight || 70;
 
-    // Main flight: left -> right only, no yoyo, no autoRotate.
-    // Covers entire screen: starts off-screen left, ends off-screen right.
+    // Broad sweeping curve: start outside left edge near top,
+    // sweep down through the middle, exit outside right edge near bottom.
+    // No yoyo: Santa always flies left to right, never backwards.
+    const startX = -sleighW;
+    const endX = viewportW;
+    const yTop = viewportH * 0.10;
+    const yBottom = viewportH * 0.90;
+
+    const points = [
+      { x: startX, y: yTop },
+      { x: viewportW * 0.20, y: yTop * 1.15 },
+      { x: viewportW * 0.50, y: (yTop + yBottom) * 0.5 },
+      { x: viewportW * 0.80, y: yBottom * 0.90 },
+      { x: endX, y: yBottom },
+    ];
+
+    // Main flight: left -> right only, infinite, no autoRotate.
     flightTl = gsap.timeline({ repeat: -1 });
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
       motionPath: {
-        path,
-        align: path,
+        path: points,
+        type: 'thru',
         autoRotate: false,
-        start: 0,
-        end: 1
       }
     });
 
@@ -95,11 +98,9 @@
       floatTl.pause();
     }
 
-    // Rebuild path on viewport resize so the full-screen travel stays correct.
+    // Rebuild trajectory on viewport resize so the curve stays correct.
     resizeListener = () => {
-      // Path coordinates are normalized (0-1 screen), so no rebuild needed
-      // for size changes. Invalidate to refresh MotionPath alignment.
-      flightTl?.invalidate();
+      buildAnimation();
     };
     window.addEventListener('resize', resizeListener);
   }
@@ -124,7 +125,6 @@
     cleanup();
     flightEl = null;
     artEl = null;
-    pathSvgEl = null;
   });
 </script>
 
@@ -133,17 +133,6 @@
   bind:this={flightEl}
   aria-hidden="true"
 >
-  <!-- Path container: full-screen SVG for MotionPathPlugin alignment.
-       Coordinates are normalized 0-1; no vh/vw inside path data. -->
-  <svg
-    class="santa-path-svg"
-    bind:this={pathSvgEl}
-    focusable="false"
-    aria-hidden="true"
-    viewBox="0 0 1 1"
-    preserveAspectRatio="none"
-  ></svg>
-
   <div class="santa-sleigh-art" bind:this={artEl}>
     <svg class="santa-svg" viewBox="0 0 400 200" focusable="false">
       <defs>
@@ -243,15 +232,6 @@
     height: auto;
     pointer-events: none;
     z-index: 60;
-  }
-
-  .santa-path-svg {
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    pointer-events: none;
-    display: block;
   }
 
   .santa-sleigh-art {
