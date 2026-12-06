@@ -2,6 +2,8 @@
   "app.brandEyebrow": "Secret Santa",
   "app.brandTitle": "Secret Santa",
   "app.footer": "Made so you only have to worry about giving.",
+  "app.pauseAnimations": "Pause animations",
+  "app.resumeAnimations": "Resume animations",
   "app.description": "Organize your Secret Santa in minutes: create the exchange, share the code and let the draw and the emails take care of the rest.",
   "lang.label": "Language",
   "tabs.aria": "Organizer actions",

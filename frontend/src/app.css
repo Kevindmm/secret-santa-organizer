@@ -142,6 +142,7 @@
 
   /* Capas */
   --z-snow: 1;
+  --z-santa: 1; /* trineo de Papá Noel, misma capa que la nieve */
   --z-garland: 2;
   --z-content: 10;
   --z-header: 50;

@@ -1,8 +1,10 @@
-<!-- frontend/src/lib/components/ChristmasLayout.svelte -->
+<!-- frontend/src/lib/components/ChristmasLayout.svelte ---
+     Main layout shell. Santa sleigh animation lives in SantaSleigh.svelte. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Snowflake } from 'lucide-svelte';
   import { t } from '$lib/i18n/index.svelte.js';
+  import SantaSleigh from './SantaSleigh.svelte';
   import BackendStatus from './BackendStatus.svelte';
   import SantaPanel from './SantaPanel.svelte';
   import LanguageToggle from './LanguageToggle.svelte';
@@ -12,11 +14,13 @@
     title?: string;
     /** Wider main column, used by the home workspace. */
     wide?: boolean;
+    /** Page content rendered inside main. */
     children?: Snippet;
   }
 
   let { title, wide = false, children }: Props = $props();
 
+  /* Snowfall particles */
   interface SnowflakeParticle {
     id: number;
     left: number;
@@ -30,7 +34,6 @@
   }
 
   let snowflakes = $state<SnowflakeParticle[]>([]);
-
   const SNOWFLAKE_TYPES = ['❄', '❅', '❆', '✦'];
 
   function getRandomSnowflakeType(): string {
@@ -38,9 +41,6 @@
   }
 
   $effect(() => {
-    // Always render the snow. With reduced motion it stays still instead of
-    // disappearing, so the winter night remains part of the identity. Effects
-    // only run in the browser, so the server renders an empty sky.
     snowflakes = Array.from({ length: 18 }, (_, i) => ({
       id: i,
       left: Math.random() * 100,
@@ -54,8 +54,25 @@
     }));
   });
 
+  /* Pause preference (localStorage + aria-pressed, synced to SantaSleigh) */
+  let paused = $state(false);
+
+  $effect(() => {
+    const stored = localStorage.getItem('ss-animations-paused');
+    if (stored !== null) {
+      paused = stored === 'true';
+    }
+    document.documentElement.classList.toggle('animations-paused', paused);
+  });
+
+  function togglePause() {
+    paused = !paused;
+    document.documentElement.classList.toggle('animations-paused', paused);
+    localStorage.setItem('ss-animations-paused', String(paused));
+  }
+
   function handleAssignment(gameCode: string) {
-    console.log('Amigos secretos asignados para:', gameCode);
+    console.log('Friends assigned for game:', gameCode);
   }
 </script>
 
@@ -80,6 +97,8 @@
         >{flake.type}</span>
       {/each}
     </div>
+
+    <SantaSleigh {paused} />
   </div>
 
   <div class="app-shell">
@@ -112,28 +131,27 @@
         {t('app.footer')}
         <span aria-hidden="true">·</span>
         <a href="/privacidad">{t('privacy.footerLink')}</a>
+        <span aria-hidden="true">·</span>
+        <button
+          class="btn-pause"
+          onclick={togglePause}
+          aria-pressed={paused}
+          aria-label={paused ? t('app.resumeAnimations') : t('app.pauseAnimations')}
+        >
+          {paused ? t('app.resumeAnimations') : t('app.pauseAnimations')}
+        </button>
       </p>
     </footer>
   </div>
 </div>
 
 <style>
-  /* Pause the ambient animation while a modal is open: it is hidden behind
-     the scrim anyway and repainting it on every frame makes the sheet
-     stutter on phones. */
-  :global(html.modal-open) .snowflake {
-    animation-play-state: paused;
-  }
-
   .christmas-layout {
     position: relative;
     isolation: isolate;
     min-height: 100vh;
     min-height: 100dvh;
-    background:
-      radial-gradient(ellipse 90% 60% at 50% -12%, rgba(47, 122, 94, 0.24), transparent 70%),
-      radial-gradient(ellipse 60% 50% at 100% 8%, rgba(179, 32, 46, 0.1), transparent 70%),
-      linear-gradient(180deg, var(--night-900) 0%, var(--night-950) 100%);
+    background: linear-gradient(180deg, var(--night-900) 0%, var(--night-950) 100%);
   }
 
   .ambient {
@@ -177,6 +195,15 @@
     animation-timing-function: linear;
     animation-iteration-count: infinite;
     user-select: none;
+  }
+
+  @keyframes snowfall {
+    from {
+      transform: translate3d(0, -10vh, 0) rotate(0deg);
+    }
+    to {
+      transform: translate3d(var(--drift, 40px), 112vh, 0) rotate(320deg);
+    }
   }
 
   .app-shell {
@@ -298,13 +325,27 @@
     text-underline-offset: 3px;
   }
 
-  @keyframes snowfall {
-    from {
-      transform: translate3d(0, -10vh, 0) rotate(0deg);
-    }
-    to {
-      transform: translate3d(var(--drift, 40px), 112vh, 0) rotate(320deg);
-    }
+  .btn-pause {
+    background: transparent;
+    border: none;
+    color: var(--cream-200);
+    font: inherit;
+    font-size: 0.76rem;
+    padding-block: 16px;
+    margin-block: -16px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: rgba(243, 230, 210, 0.45);
+    text-underline-offset: 3px;
+  }
+
+  .btn-pause:hover {
+    text-decoration-color: var(--cream-100);
+  }
+
+  .btn-pause[aria-pressed="true"] {
+    color: var(--gold-300);
+    text-decoration-color: rgba(242, 193, 78, 0.45);
   }
 
   @media (max-width: 479px) {
@@ -312,23 +353,10 @@
       padding-right: max(0.75rem, env(safe-area-inset-right));
       padding-left: max(0.75rem, env(safe-area-inset-left));
     }
-
-    .brand {
-      gap: 0.45rem;
-    }
-
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-    }
-
-    .brand-eyebrow {
-      display: none;
-    }
-
-    .brand-title {
-      font-size: 0.88rem;
-    }
+    .brand { gap: 0.45rem; }
+    .brand-mark { width: 34px; height: 34px; }
+    .brand-eyebrow { display: none; }
+    .brand-title { font-size: 0.88rem; }
   }
 
   @media (min-width: 640px) {
@@ -337,38 +365,6 @@
       padding-right: 1.5rem;
       padding-left: 1.5rem;
     }
-
-    .brand-title {
-      font-size: 1.02rem;
-    }
-  }
-
-  @media (min-width: 1100px) {
-    .app-main.wide {
-      padding: 3rem 3rem 4rem;
-    }
-  }
-
-  /* A 360 px la marca completa cabe si se compacta unos píxeles. */
-  @media (max-width: 380px) {
-    .brand {
-      gap: 0.35rem;
-    }
-
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-    }
-
-    .brand-title {
-      font-size: 0.88rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .snowflake {
-      animation: none !important;
-      opacity: 0.45 !important;
-    }
+    .brand-title { font-size: 1.02rem; }
   }
 </style>
