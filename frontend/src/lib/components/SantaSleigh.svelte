@@ -294,6 +294,9 @@
 
   $effect(() => {
     if (typeof document === 'undefined') return;
+    const flight = flightEl;
+    const art = artEl;
+    if (!flight || !art) return;
     buildAnimation();
   });
 
