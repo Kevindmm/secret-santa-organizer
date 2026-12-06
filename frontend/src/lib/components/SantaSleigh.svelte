@@ -116,43 +116,68 @@
     if (trailPoints.length < 2) return;
 
     const points = trailPoints;
+    const n = points.length;
+
+    // Build midpoints for smooth quadratic Bezier interpolation.
+    // Each actual sample is a control point; midpoints between samples are endpoints.
+    const mids: Array<{ x: number; y: number }> = [];
+    mids.push({ x: points[0].x, y: points[0].y }); // start at first sample
+    for (let i = 0; i < n - 1; i++) {
+      mids.push({
+        x: (points[i].x + points[i + 1].x) * 0.5,
+        y: (points[i].y + points[i + 1].y) * 0.5,
+      });
+    }
+    mids.push({ x: points[n - 1].x, y: points[n - 1].y }); // end at last sample
+
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    for (let i = 0; i < points.length - 1; i++) {
-      const p0 = points[i];
-      const p1 = points[i + 1];
-
-      const age = now - p1.time;
+    for (let i = 0; i < n - 1; i++) {
+      const control = points[i]; // actual sample as control point
+      const age = now - control.time;
       const progress = Math.max(0, Math.min(1, age / TRAIL_DURATION));
       const opacity = Math.pow(1 - progress, 1.6);
       if (opacity <= 0) continue;
 
       const width = 4 * (1 - progress * 0.75);
-      const cpX = (p0.x + p1.x) * 0.5;
-      const cpY = (p0.y + p1.y) * 0.5;
+      const mx0 = mids[i].x;
+      const my0 = mids[i].y;
+      const mx1 = mids[i + 1].x;
+      const my1 = mids[i + 1].y;
 
-      // Outer glow
+      // Outer glow — wide, very soft golden glow, low opacity
       ctx.save();
-      ctx.strokeStyle = `rgba(242, 193, 78, ${opacity * 0.3})`;
-      ctx.lineWidth = width * 1.8;
-      ctx.shadowColor = '#F2C14E';
-      ctx.shadowBlur = 6;
-      ctx.globalAlpha = opacity * 0.35;
       ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.quadraticCurveTo(cpX, cpY, p1.x, p1.y);
+      ctx.moveTo(mx0, my0);
+      ctx.quadraticCurveTo(control.x, control.y, mx1, my1);
+      ctx.strokeStyle = `rgba(242, 193, 78, ${opacity * 0.2})`;
+      ctx.lineWidth = width * 2.4;
+      ctx.shadowColor = '#F2C14E';
+      ctx.shadowBlur = 8;
+      ctx.globalAlpha = opacity * 0.3;
       ctx.stroke();
       ctx.restore();
 
-      // Inner core
+      // Main trail — warm golden, smooth, continuous, rounded
       ctx.save();
-      ctx.strokeStyle = `rgba(255, 244, 215, ${opacity})`;
+      ctx.beginPath();
+      ctx.moveTo(mx0, my0);
+      ctx.quadraticCurveTo(control.x, control.y, mx1, my1);
+      ctx.strokeStyle = '#F2C14E';
       ctx.lineWidth = width;
       ctx.globalAlpha = opacity;
+      ctx.stroke();
+      ctx.restore();
+
+      // Inner highlight — subtle warm cream, thin, softly illuminated
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.quadraticCurveTo(cpX, cpY, p1.x, p1.y);
+      ctx.moveTo(mx0, my0);
+      ctx.quadraticCurveTo(control.x, control.y, mx1, my1);
+      ctx.strokeStyle = '#FFF4D7';
+      ctx.lineWidth = width * 0.5;
+      ctx.globalAlpha = opacity * 0.55;
       ctx.stroke();
       ctx.restore();
     }
