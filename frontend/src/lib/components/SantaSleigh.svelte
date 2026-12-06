@@ -101,7 +101,7 @@
   }
 
   function drawTrail(now: number) {
-    if (!trailCanvas || trailPoints.length < 2) return;
+    if (!trailCanvas || trailPoints.length === 0) return;
 
     const ctx = trailCanvas.getContext('2d');
     if (!ctx) return;
@@ -113,73 +113,99 @@
       trailPoints.shift();
     }
 
-    if (trailPoints.length < 2) return;
+    if (trailPoints.length === 0) return;
 
     const points = trailPoints;
     const n = points.length;
 
-    // Build midpoints for smooth quadratic Bezier interpolation.
-    // Each actual sample is a control point; midpoints between samples are endpoints.
-    const mids: Array<{ x: number; y: number }> = [];
-    mids.push({ x: points[0].x, y: points[0].y }); // start at first sample
-    for (let i = 0; i < n - 1; i++) {
-      mids.push({
-        x: (points[i].x + points[i + 1].x) * 0.5,
-        y: (points[i].y + points[i + 1].y) * 0.5,
-      });
-    }
-    mids.push({ x: points[n - 1].x, y: points[n - 1].y }); // end at last sample
-
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    for (let i = 0; i < n - 1; i++) {
-      const control = points[i]; // actual sample as control point
-      const age = now - control.time;
+    for (let i = 0; i < n; i++) {
+      const p = points[i];
+      const age = now - p.time;
       const progress = Math.max(0, Math.min(1, age / TRAIL_DURATION));
-      const opacity = Math.pow(1 - progress, 1.6);
-      if (opacity <= 0) continue;
+      const opacity = Math.pow(1 - progress, 1.8);
+      if (opacity <= 0.02) continue;
 
-      const width = 4 * (1 - progress * 0.75);
-      const mx0 = mids[i].x;
-      const my0 = mids[i].y;
-      const mx1 = mids[i + 1].x;
-      const my1 = mids[i + 1].y;
+      // Direction to the next sample, used for perpendicular dispersion.
+      let dirX = 0;
+      let dirY = 1;
+      if (i < n - 1) {
+        const dx = points[i + 1].x - p.x;
+        const dy = points[i + 1].y - p.y;
+        const len = Math.hypot(dx, dy) || 1;
+        dirX = dx / len;
+        dirY = dy / len;
+      }
+      const perpX = -dirY;
+      const perpY = dirX;
 
-      // Outer glow — wide, very soft golden glow, low opacity
-      ctx.save();
+      // More particles near the sleigh (recent, low progress), fewer further back.
+      const baseCount = i === n - 1 ? 4 : 2;
+      const count = Math.max(1, Math.floor(baseCount * (1 - progress * 0.5)));
+
+      // Larger near sleigh, more dispersed further behind.
+      const baseSize = 2.5 * (1 - progress * 0.5);
+      const spread = 4 * (1 - progress * 0.3);
+
+      for (let j = 0; j < count; j++) {
+        const t = j / Math.max(1, count - 1);
+        const offset = (t - 0.5) * spread;
+        const jitterX = (Math.random() - 0.5) * spread * 0.5;
+        const jitterY = (Math.random() - 0.5) * spread * 0.5;
+
+        const px = p.x + perpX * offset + jitterX;
+        const py = p.y + perpY * offset + jitterY;
+
+        const size = baseSize * (0.5 + Math.random() * 0.6);
+        const particleOpacity = opacity * (0.35 + Math.random() * 0.65);
+
+        // Mostly warm gold, some muted amber, occasional cream sparkle.
+        const roll = Math.random();
+        let color: string;
+        if (roll > 0.92) {
+          color = '#FFF4D7';
+        } else if (roll > 0.75) {
+          color = '#D4A017';
+        } else {
+          color = '#F2C14E';
+        }
+
+        drawParticle(ctx, px, py, size, particleOpacity, color);
+      }
+    }
+  }
+
+  function drawParticle(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    size: number,
+    opacity: number,
+    color: string
+  ) {
+    const glowSize = size * 2.2;
+
+    // Soft radial gradient for diffuse golden glow.
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, glowSize);
+    const alphaHex = Math.round(opacity * 255)
+      .toString(16)
+      .padStart(2, '0');
+    gradient.addColorStop(0, `${color}${alphaHex}`);
+    gradient.addColorStop(0.4, `${color}${alphaHex}`);
+    gradient.addColorStop(1, `${color}00`);
+
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(x, y, glowSize, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Small solid core for brighter particles.
+    if (opacity > 0.45) {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = opacity * 0.5;
       ctx.beginPath();
-      ctx.moveTo(mx0, my0);
-      ctx.quadraticCurveTo(control.x, control.y, mx1, my1);
-      ctx.strokeStyle = `rgba(242, 193, 78, ${opacity * 0.2})`;
-      ctx.lineWidth = width * 2.4;
-      ctx.shadowColor = '#F2C14E';
-      ctx.shadowBlur = 8;
-      ctx.globalAlpha = opacity * 0.3;
-      ctx.stroke();
-      ctx.restore();
-
-      // Main trail — warm golden, smooth, continuous, rounded
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(mx0, my0);
-      ctx.quadraticCurveTo(control.x, control.y, mx1, my1);
-      ctx.strokeStyle = '#F2C14E';
-      ctx.lineWidth = width;
-      ctx.globalAlpha = opacity;
-      ctx.stroke();
-      ctx.restore();
-
-      // Inner highlight — subtle warm cream, thin, softly illuminated
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(mx0, my0);
-      ctx.quadraticCurveTo(control.x, control.y, mx1, my1);
-      ctx.strokeStyle = '#FFF4D7';
-      ctx.lineWidth = width * 0.5;
-      ctx.globalAlpha = opacity * 0.55;
-      ctx.stroke();
-      ctx.restore();
+      ctx.arc(x, y, size * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
     }
   }
 
