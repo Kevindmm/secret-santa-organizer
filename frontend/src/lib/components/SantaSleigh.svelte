@@ -32,7 +32,7 @@
   let rotationSetter: ((value: number) => void) | null = null;
 
   const TRAIL_DURATION = 3500;
-  const TRAIL_SPAWN_INTERVAL = 95;
+  const TRAIL_SPAWN_INTERVAL = 125;
 
   interface TrailParticle {
     x: number;
@@ -90,37 +90,37 @@
     clearCanvas();
   }
 
-  function resetFlightRotationState() {
+  function resetFlightRotationState(flight?: HTMLElement) {
     previousX = null;
     previousY = null;
     currentRotation = 0;
-    if (flightEl && rotationSetter) {
+
+    if (flight && rotationSetter) {
       rotationSetter(0);
+      previousX = Number(gsap.getProperty(flight, 'x'));
+      previousY = Number(gsap.getProperty(flight, 'y'));
     }
   }
 
   function updateFlightRotation(flight: HTMLElement) {
-    const rect = flight.getBoundingClientRect();
-    const x = rect.left;
-    const y = rect.top;
+    const x = Number(gsap.getProperty(flight, 'x'));
+    const y = Number(gsap.getProperty(flight, 'y'));
 
     if (previousX !== null && previousY !== null) {
       const dx = x - previousX;
       const dy = y - previousY;
 
       if (dx > 0.01) {
-        // Positive screen Y means descending.
-        const targetAngle = Math.atan2(dy, dx) * (180 / Math.PI);
+        // Calculate the actual direction of flight.
+        const angle = Math.atan2(dy, dx) * (180 / Math.PI);
 
-        // Extremely subtle inclination, clamped to ±2°.
-        const clampedAngle = gsap.utils.clamp(-2, 2, targetAngle);
+        // Visible but restrained inclination.
+        const targetAngle = gsap.utils.clamp(-3.5, 3.5, angle);
 
-        // Smooth interpolation to avoid frame-to-frame jitter.
-        currentRotation += (clampedAngle - currentRotation) * 0.18;
+        // Smooth the rotation to avoid jitter.
+        currentRotation += (targetAngle - currentRotation) * 0.25;
 
-        if (rotationSetter) {
-          rotationSetter(currentRotation);
-        }
+        rotationSetter?.(currentRotation);
       }
     }
 
@@ -173,17 +173,19 @@
   }
 
   function spawnParticle(x: number, y: number, now: number) {
-    // Horizontal displacement always negative (behind the sleigh, 4-20px).
-    const offsetX = -(4 + Math.random() * 16);
-    // Symmetric vertical dispersion (-14px to +14px).
-    const offsetY = (Math.random() - 0.5) * 28;
+    // Smaller horizontal displacement behind the sleigh.
+    const offsetX = -(2 + Math.random() * 7);
+    // Tighter vertical dispersion.
+    const offsetY = (Math.random() - 0.5) * 10;
 
-    // Gentle independent velocity - not all particles move backward.
-    const vx = (Math.random() - 0.5) * 0.15;
-    const vy = (Math.random() - 0.5) * 0.15 - 0.05;
+    // Very gentle particle movement.
+    const vx = (Math.random() - 0.5) * 0.08;
+    const vy = (Math.random() - 0.5) * 0.08 - 0.025;
 
-    // Mostly small dots, occasional slightly larger sparkles.
-    const size = Math.random() > 0.9 ? 1.5 + Math.random() * 0.75 : 0.6 + Math.random() * 0.9;
+    // Smaller particles.
+    const size = Math.random() > 0.92
+      ? 0.8 + Math.random() * 0.4
+      : 0.35 + Math.random() * 0.55;
 
     // Lifetime around 3.5s with variation.
     const lifetime = TRAIL_DURATION * (0.7 + Math.random() * 0.6);
@@ -195,12 +197,15 @@
     const rotation = Math.random() * Math.PI * 2;
     const rotationSpeed = (Math.random() - 0.5) * 0.0002;
 
+    // Lower opacity.
+    const opacity = 0.25 + Math.random() * 0.35;
+
     trailParticles.push({
       x: x + offsetX,
       y: y + offsetY,
       size,
       color,
-      opacity: 0.5 + Math.random() * 0.5,
+      opacity,
       birthTime: now,
       lifetime,
       velocityX: vx,
@@ -334,7 +339,6 @@
     // Efficient rotation setter on the flight element (not on art, which
     // keeps its own float transform from floatTl).
     rotationSetter = gsap.quickSetter(flight, 'rotation', 'deg') as (value: number) => void;
-    resetFlightRotationState();
 
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
@@ -379,42 +383,82 @@
     // The trail is cleared between passes so no connecting line appears.
     flightTl = gsap.timeline({ repeat: -1 });
 
-    flightTl.set(flight, { x: -sleighW, y: startY });
-    resetFlightRotationState();
+    flightTl.set(flight, {
+      x: -sleighW,
+      y: startY,
+      rotation: 0,
+    });
+
+    flightTl.call(() => resetFlightRotationState(flight));
+
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p1, type: 'thru', autoRotate: false },
+      motionPath: {
+        path: p1,
+        type: 'thru',
+        autoRotate: false,
+      },
       onUpdate: () => updateFlightRotation(flight),
     });
 
     flightTl.call(clearTrail);
-    flightTl.set(flight, { x: -sleighW, y: viewportH * 0.38 });
-    resetFlightRotationState();
+    flightTl.set(flight, {
+      x: -sleighW,
+      y: viewportH * 0.38,
+      rotation: 0,
+    });
+
+    flightTl.call(() => resetFlightRotationState(flight));
+
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p2, type: 'thru', autoRotate: false },
+      motionPath: {
+        path: p2,
+        type: 'thru',
+        autoRotate: false,
+      },
       onUpdate: () => updateFlightRotation(flight),
     });
 
     flightTl.call(clearTrail);
-    flightTl.set(flight, { x: -sleighW, y: viewportH * 0.70 });
-    resetFlightRotationState();
+    flightTl.set(flight, {
+      x: -sleighW,
+      y: viewportH * 0.70,
+      rotation: 0,
+    });
+
+    flightTl.call(() => resetFlightRotationState(flight));
+
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p3, type: 'thru', autoRotate: false },
+      motionPath: {
+        path: p3,
+        type: 'thru',
+        autoRotate: false,
+      },
       onUpdate: () => updateFlightRotation(flight),
     });
 
     flightTl.call(clearTrail);
-    flightTl.set(flight, { x: -sleighW, y: viewportH * 0.88 });
-    resetFlightRotationState();
+    flightTl.set(flight, {
+      x: -sleighW,
+      y: viewportH * 0.88,
+      rotation: 0,
+    });
+
+    flightTl.call(() => resetFlightRotationState(flight));
+
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p4, type: 'thru', autoRotate: false },
+      motionPath: {
+        path: p4,
+        type: 'thru',
+        autoRotate: false,
+      },
       onUpdate: () => updateFlightRotation(flight),
     });
 
@@ -637,6 +681,7 @@
     height: auto;
     pointer-events: none;
     z-index: 60;
+    transform-origin: 50% 50%;
   }
 
   .santa-sleigh-art {
