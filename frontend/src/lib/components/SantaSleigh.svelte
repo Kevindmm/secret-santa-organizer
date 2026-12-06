@@ -183,9 +183,9 @@
     const vy = (Math.random() - 0.5) * 0.08 - 0.025;
 
     // Smaller particles.
-    const size = (Math.random() > 0.92
+    const size = Math.random() > 0.92
       ? 0.8 + Math.random() * 0.4
-      : 0.35 + Math.random() * 0.55) * 1.2;
+      : 0.35 + Math.random() * 0.55;
 
     // Lifetime around 3.5s with variation.
     const lifetime = TRAIL_DURATION * (0.7 + Math.random() * 0.6);
@@ -574,36 +574,38 @@
     <!-- Magical star trail -->
     <g fill="#F2C14E">
       <!-- Main sparkles -->
-      <path d="M25 151l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" opacity=".8"/>
-      <path d="M77 181l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" opacity=".65"/>
-      <path d="M105 139l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" opacity=".8"/>
-      <path d="M145 193l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" opacity=".5"/>
+      <path d="M25 151l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" opacity=".9"/>
+      <path d="M77 181l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" opacity=".75"/>
+      <path d="M105 139l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" opacity=".9"/>
+      <path d="M145 193l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" opacity=".6"/>
 
-      <!-- Additional small sparkles -->
-      <path d="M48 174l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" opacity=".55"/>
-      <path d="M132 160l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" opacity=".65"/>
-      <path d="M180 181l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" opacity=".45"/>
+      <!-- Secondary sparkles -->
+      <path d="M48 174l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" opacity=".65"/>
+      <path d="M132 160l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" opacity=".75"/>
+      <path d="M180 181l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" opacity=".55"/>
 
       <!-- Tiny particles -->
-      <circle cx="55" cy="205" r="3" opacity=".7"/>
-      <circle cx="125" cy="213" r="2" opacity=".6"/>
-      <circle cx="165" cy="155" r="2.5" opacity=".8"/>
-      <circle cx="30" cy="194" r="1.8" opacity=".65"/>
-      <circle cx="91" cy="210" r="1.5" opacity=".7"/>
-      <circle cx="155" cy="174" r="1.7" opacity=".6"/>
-      <circle cx="195" cy="190" r="1.3" opacity=".5"/>
+      <circle cx="55" cy="205" r="3" opacity=".8"/>
+      <circle cx="125" cy="213" r="2" opacity=".7"/>
+      <circle cx="165" cy="155" r="2.5" opacity=".9"/>
+      <circle cx="30" cy="194" r="1.8" opacity=".75"/>
+      <circle cx="91" cy="210" r="1.5" opacity=".8"/>
+      <circle cx="155" cy="174" r="1.7" opacity=".7"/>
+      <circle cx="195" cy="190" r="1.3" opacity=".6"/>
     </g>
 
     <!-- Flowing golden streaks -->
     <g stroke="#F2C14E" stroke-linecap="round" fill="none">
-      <path d="M8 132Q36 124 63 122" stroke-width="2" opacity=".55"/>
-      <path d="M35 224Q73 211 110 212" stroke-width="2" opacity=".5"/>
-      <path d="M82 119Q108 111 137 111" stroke-width="1.8" opacity=".5"/>
-      <path d="M25 164Q65 153 94 157" stroke-width="1.3" opacity=".35"/>
-      <path d="M110 224Q143 216 177 218" stroke-width="1.2" opacity=".35"/>
+      <path d="M8 132Q36 124 63 122" stroke-width="2.5" opacity=".6"/>
+      <path d="M35 224Q73 211 110 212" stroke-width="2.5" opacity=".55"/>
+      <path d="M82 119Q108 111 137 111" stroke-width="2" opacity=".55"/>
+      <path d="M25 164Q65 153 94 157" stroke-width="1.5" opacity=".4"/>
+      <path d="M110 224Q143 216 177 218" stroke-width="1.5" opacity=".4"/>
     </g>
 
-    <!-- Reins -->
+    <!-- Sleigh + reindeer + Santa, tilted slightly up for angle of attack -->
+    <g transform="rotate(-4 280 150)">
+      <!-- Reins -->
     <g stroke="#70452E" stroke-width="4" stroke-linecap="round">
       <path d="M320 143Q363 122 397 105"/>
       <path d="M325 153Q410 149 466 119"/>
@@ -684,6 +686,7 @@
     <path d="M278 105Q294 91 312 103Q329 119 316 144Q299 151 279 137Z" fill="#F2C14E" stroke="#A8782E" stroke-width="3"/>
     <path d="M281 111q17 8 34 0" stroke="#FFF6E8" stroke-width="3" stroke-linecap="round"/>
     <path d="M294 106q-4-12 5-17q11 6 6 17" stroke="#A8782E" stroke-width="3" fill="none"/>
+    </g>
   </svg>
   </div>
 </div>
