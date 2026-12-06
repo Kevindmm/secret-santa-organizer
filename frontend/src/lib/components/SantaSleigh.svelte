@@ -100,6 +100,23 @@
   }
 
   function getTrailPosition(art: HTMLElement) {
+    const svg = art.querySelector('svg.santa-svg') as SVGSVGElement | null;
+    const matrix = svg?.getScreenCTM();
+
+    if (svg && matrix) {
+      const point = svg.createSVGPoint();
+      point.x = 110;
+      point.y = 178;
+
+      const screenPoint = point.matrixTransform(matrix);
+
+      return {
+        x: screenPoint.x,
+        y: screenPoint.y,
+      };
+    }
+
+    // Fallback if the SVG transformation matrix is unavailable.
     const bounds = art.getBoundingClientRect();
 
     return {
@@ -316,7 +333,7 @@
       ease: 'none',
       motionPath: { path: p1, type: 'thru', autoRotate: true },
       modifiers: {
-        rotation: (rotation) => gsap.utils.clamp(-12, 12, rotation)
+        rotation: (rotation) => gsap.utils.clamp(-4, 4, rotation)
       },
     });
 
@@ -327,7 +344,7 @@
       ease: 'none',
       motionPath: { path: p2, type: 'thru', autoRotate: true },
       modifiers: {
-        rotation: (rotation) => gsap.utils.clamp(-12, 12, rotation)
+        rotation: (rotation) => gsap.utils.clamp(-4, 4, rotation)
       },
     });
 
@@ -338,7 +355,7 @@
       ease: 'none',
       motionPath: { path: p3, type: 'thru', autoRotate: true },
       modifiers: {
-        rotation: (rotation) => gsap.utils.clamp(-12, 12, rotation)
+        rotation: (rotation) => gsap.utils.clamp(-4, 4, rotation)
       },
     });
 
@@ -349,7 +366,7 @@
       ease: 'none',
       motionPath: { path: p4, type: 'thru', autoRotate: true },
       modifiers: {
-        rotation: (rotation) => gsap.utils.clamp(-12, 12, rotation)
+        rotation: (rotation) => gsap.utils.clamp(-4, 4, rotation)
       },
     });
 
