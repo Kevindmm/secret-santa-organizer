@@ -373,19 +373,21 @@
 
   /* ======================== Papá Noel en trineo ======================== */
   /* Capa decorativa de fondo, fuera del flujo. Vuela de izquierda a derecha,
-     siempre activo (también en móvil). Va por debajo del contenido. */
+     siempre activo (también en móvil). Va por debajo del contenido.
+     Nunca sale del viewport ni desaparece. */
   .santa-sleigh {
     position: fixed;
     top: 10vh;
     left: 0;
-    width: 120px;
+    --santa-width: 140px;
+    width: var(--santa-width);
     height: auto;
     opacity: 0.8; /* algo translúcido para no competir con la lectura */
     pointer-events: none;
     z-index: var(--z-santa);
-    /* Empieza fuera de pantalla a la izquierda; la animación lo lleva a la derecha. */
-    transform: translateX(-140px);
-    animation: santa-fly 20s linear infinite;   /* cruza la pantalla y repite, sin desaparecer */
+    /* Empieza dentro de pantalla, arriba-izquierda. La animación lo lleva a la derecha. */
+    transform: translateX(0);
+    animation: santa-fly 20s linear infinite alternate;   /* va y vuelve, nunca desaparece */
   }
 
   .santa-svg {
@@ -409,18 +411,17 @@
   .trail-7 { animation: twinkle-1 2.7s ease-in-out infinite 3.6s; }
 
   @keyframes santa-fly {
-    /* Camino simple: entra por arriba-izquierda, cruza y sale por abajo-derecha.
-       Bucle infinito: al llegar al final vuelve al principio sin desaparecer.
-       Siempre dentro de la pantalla: X entre -140px y calc(100vw - 140px),
-       Y entre -2vh y +4vh desde top:10vh. */
+    /* Camino de ida y vuelta: empieza arriba-izquierda, cruza hasta
+       abajo-derecha y vuelve. Nunca sale de la pantalla, nunca desaparece. */
     0% {
-      transform: translateX(-140px) translateY(-2vh);
-    }
-    50% {
-      transform: translateX(calc(50vw - 70px)) translateY(2vh);
+      transform: translateX(0) translateY(-2vh);
     }
     100% {
-      transform: translateX(calc(100vw - 140px)) translateY(4vh);
+      transform: translate3d(
+        calc(100vw - var(--santa-width)),
+        4vh,
+        0
+      );
     }
   }
 
@@ -452,23 +453,28 @@
     animation-play-state: paused !important;
   }
 
-  /* app.css congela TODAS las animaciones bajo prefers-reduced-motion.
-     Santa y su estela siempre vuelan (petición del usuario): se eximen de ese
-     congelamiento global aunque el sistema pida reducir movimiento. */
+  /* Con prefers-reduced-motion, Santa y su estela quedan quietos y visibles.
+     No se ocultan ni se forzan a moverse. */
   @media (prefers-reduced-motion: reduce) {
-    .santa-sleigh,
-    .santa-svg,
-    .trail-star,
+    .santa-sleigh {
+      animation: none;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .trail-star {
+      animation: none;
+      opacity: 0.65;
+    }
+
     .snowflake {
-      animation-duration: 40s !important;
-      animation-iteration-count: infinite !important;
+      animation: none;
     }
   }
 
   /* Móvil: trineo más pequeño (~72 px) y translúcido. */
   @media (max-width: 479px) {
     .santa-sleigh {
-      width: 72px;
+      --santa-width: 72px;
       top: 6vh;
       opacity: 0.75;
     }
@@ -476,7 +482,7 @@
 
   @media (min-width: 640px) {
     .santa-sleigh {
-      width: 140px;
+      --santa-width: 140px;
       top: 10vh;
     }
   }
