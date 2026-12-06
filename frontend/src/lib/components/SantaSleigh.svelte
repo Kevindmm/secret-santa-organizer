@@ -19,20 +19,35 @@
 
   let sleighEl: HTMLElement | null = null;
   let sleighTl: gsap.core.Timeline | null = null;
+  let motionPathEl: SVGPathElement | null = null;
 
   function buildSleighAnimation() {
+    // Clean up any previous timeline before rebuilding.
+    if (sleighTl) {
+      sleighTl.kill();
+      sleighTl = null;
+    }
+    if (motionPathEl) {
+      motionPathEl.remove();
+      motionPathEl = null;
+    }
+
     const sleigh = sleighEl;
     if (!sleigh) return;
 
+    // Build a responsive motion path with numeric SVG coordinates.
+    const w = window.innerWidth;
+    const h = window.innerHeight;
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    // Curved closed path: left -> right -> left, no jumps.
+    // Open path from left to right, curved arc. GSAP will reverse it (yoyo).
     path.setAttribute(
       'd',
-      'M 0,10vh Q 25vw,4vh 50vw,10vh Q 75vw,16vh 100vw,10vh Q 75vw,4vh 50vw,10vh Q 25vw,16vh 0,10vh Z'
+      `M 0,${h * 0.14} Q ${w * 0.22},${h * 0.06} ${w * 0.5},${h * 0.14} Q ${w * 0.78},${h * 0.22} ${w},${h * 0.14}`
     );
     document.documentElement.appendChild(path);
+    motionPathEl = path;
 
-    sleighTl = gsap.timeline({ repeat: -1 });
+    sleighTl = gsap.timeline({ repeat: -1, yoyo: true });
     sleighTl.to(sleigh, {
       duration: 20,
       ease: 'none',
@@ -45,10 +60,24 @@
       }
     });
 
+    // Subtle floating/tilting effect on the sleigh itself (independent of path).
+    const floatTl = gsap.timeline({ repeat: -1, yoyo: true });
+    floatTl.to(sleigh, {
+      duration: 3,
+      rotation: 3,
+      y: -8,
+      ease: 'sine.inOut'
+    });
+
+    // Combine: main path timeline controls position, float adds subtle offset.
+    // We nest float inside the main timeline so both are killed together.
+    sleighTl.add(floatTl, 0);
+
     if (reducedMotion) {
       sleighTl.pause();
-      gsap.set(sleigh, { clearProps: 'transform' });
+      gsap.set(sleigh, { clearProps: 'transform,rotation,y' });
       sleigh.style.opacity = '0.8';
+      sleigh.style.transform = '';
     }
 
     if (paused) {
@@ -73,6 +102,10 @@
       sleighTl.kill();
       sleighTl = null;
     }
+    if (motionPathEl) {
+      motionPathEl.remove();
+      motionPathEl = null;
+    }
     sleighEl = null;
   });
 </script>
@@ -82,58 +115,123 @@
   bind:this={sleighEl}
   aria-hidden="true"
 >
-  <svg class="santa-svg" viewBox="0 0 260 130" focusable="false">
+  <svg class="santa-svg" viewBox="0 0 400 200" focusable="false">
     <defs>
       <symbol id="ss-star" viewBox="0 0 24 24">
         <path d="M12 2l3 7 7 1-5 5 1 7L12 16l-7 1-5-5 7-1z" fill="#F2C14E"/>
       </symbol>
     </defs>
 
-    <!-- Star trail (travels with the sleigh, to its left) -->
-    <use href="#ss-star" x="-34" y="96" width="7" height="7" opacity="0.35" class="trail-star"/>
-    <use href="#ss-star" x="-26" y="100" width="5" height="5" opacity="0.25" class="trail-star"/>
-    <use href="#ss-star" x="-18" y="104" width="6" height="6" opacity="0.3" class="trail-star"/>
-    <use href="#ss-star" x="-10" y="100" width="4" height="4" opacity="0.2" class="trail-star"/>
-    <use href="#ss-star" x="-2" y="96" width="5" height="5" opacity="0.3" class="trail-star"/>
-    <use href="#ss-star" x="6" y="100" width="7" height="7" opacity="0.35" class="trail-star"/>
+    <!-- Star trail: positioned INSIDE viewBox, behind the sleigh -->
+    <use href="#ss-star" x="20" y="150" width="8" height="8" opacity="0.3" class="trail-star"/>
+    <use href="#ss-star" x="45" y="156" width="6" height="6" opacity="0.2" class="trail-star"/>
+    <use href="#ss-star" x="70" y="150" width="9" height="9" opacity="0.35" class="trail-star"/>
+    <use href="#ss-star" x="95" y="158" width="5" height="5" opacity="0.15" class="trail-star"/>
+    <use href="#ss-star" x="120" y="152" width="7" height="7" opacity="0.25" class="trail-star"/>
+    <use href="#ss-star" x="145" y="158" width="6" height="6" opacity="0.2" class="trail-star"/>
 
-    <!-- Reindeer 1 (front, left of sleigh) -->
-    <g class="reindeer reno-1">
-      <path d="M30,92 Q22,82 24,70" stroke="#8B7D6B" stroke-width="3" fill="none"/>
-      <ellipse cx="24" cy="70" rx="5" ry="4" fill="#F3E6D2"/>
-      <circle cx="21" cy="67" r="2.5" fill="#B3202E"/>
-      <path d="M19,65 L16,60 M29,65 L32,60" stroke="#8B7D6B" stroke-width="2" fill="none"/>
-      <path d="M24,72 Q28,88 24,100 Q20,100 24,82" stroke="#8B7D6B" stroke-width="3" fill="none"/>
-      <path d="M24,100 L20,106 M24,100 L28,106" stroke="#8B7D6B" stroke-width="3" fill="none"/>
+    <!-- Reindeer 1 (left, slightly behind) -->
+    <g class="reindeer reno-1" transform="translate(20, 20)">
+      <!-- Body -->
+      <path d="M30,70 Q45,60 70,70 Q90,80 80,95 Q60,100 30,90 Q15,80 30,70" fill="#8B7D6B"/>
+      <!-- Neck -->
+      <path d="M80,80 Q95,75 100,65 Q105,55 95,50 Q85,55 80,65" fill="#8B7D6B"/>
+      <!-- Head -->
+      <path d="M95,50 Q110,45 118,50 Q122,58 115,66 Q105,68 95,58 Q88,52 95,50" fill="#F3E6D2"/>
+      <!-- Muzzle -->
+      <path d="M115,52 Q122,50 126,58 Q124,66 118,68 Q110,66 115,52" fill="#F3E6D2" opacity="0.9"/>
+      <!-- Nose -->
+      <circle cx="128" cy="60" r="4" fill="#B3202E"/>
+      <!-- Eye -->
+      <circle cx="108" cy="54" r="2" fill="#333"/>
+      <!-- Antler 1 (left) -->
+      <path d="M92,48 Q85,40 80,35 Q75,30 72,38 Q70,45 75,52 Q80,48 92,48" stroke="#8B7D6B" stroke-width="3" fill="none"/>
+      <path d="M75,32 Q70,28 68,34 Q72,40 76,46" stroke="#8B7D6B" stroke-width="2" fill="none"/>
+      <!-- Antler 2 (right) -->
+      <path d="M102,46 Q108,38 114,34 Q120,30 124,38 Q126,46 122,52 Q116,46 102,46" stroke="#8B7D6B" stroke-width="3" fill="none"/>
+      <path d="M125,32 Q130,28 132,34 Q130,40 126,46" stroke="#8B7D6B" stroke-width="2" fill="none"/>
+      <!-- Legs -->
+      <path d="M42,90 Q44,100 40,110" stroke="#8B7D6B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M56,90 Q58,100 54,110" stroke="#8B7D6B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M74,90 Q76,100 72,110" stroke="#8B7D6B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M88,90 Q90,100 86,110" stroke="#8B7D6B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <!-- Hooves -->
+      <path d="M38,110 L44,112 M52,110 L58,112 M70,110 L76,112 M84,110 L90,112" stroke="#5D4037" stroke-width="2" fill="none"/>
+      <!-- Harness -->
+      <path d="M85,68 Q92,66 98,72 Q95,78 88,76 Q82,74 85,68" fill="#5D4037" opacity="0.8"/>
     </g>
 
-    <!-- Reindeer 2 (front, right of sleigh) -->
-    <g class="reindeer reno-2">
-      <path d="M42,92 Q50,82 48,70" stroke="#8B7D6B" stroke-width="3" fill="none"/>
-      <ellipse cx="48" cy="70" rx="5" ry="4" fill="#F3E6D2"/>
-      <circle cx="51" cy="67" r="2.5" fill="#B3202E"/>
-      <path d="M53,65 L56,60 M43,65 L40,60" stroke="#8B7D6B" stroke-width="2" fill="none"/>
-      <path d="M48,72 Q44,88 48,100 Q52,100 48,82" stroke="#8B7D6B" stroke-width="3" fill="none"/>
-      <path d="M48,100 L44,106 M48,100 L52,106" stroke="#8B7D6B" stroke-width="3" fill="none"/>
+    <!-- Reindeer 2 (right, slightly ahead) -->
+    <g class="reindeer reno-2" transform="translate(130, 15)">
+      <!-- Body -->
+      <path d="M30,70 Q45,60 70,70 Q90,80 80,95 Q60,100 30,90 Q15,80 30,70" fill="#8B7D6B"/>
+      <!-- Neck -->
+      <path d="M80,80 Q95,75 100,65 Q105,55 95,50 Q85,55 80,65" fill="#8B7D6B"/>
+      <!-- Head -->
+      <path d="M95,50 Q110,45 118,50 Q122,58 115,66 Q105,68 95,58 Q88,52 95,50" fill="#F3E6D2"/>
+      <!-- Muzzle -->
+      <path d="M115,52 Q122,50 126,58 Q124,66 118,68 Q110,66 115,52" fill="#F3E6D2" opacity="0.9"/>
+      <!-- Nose -->
+      <circle cx="128" cy="60" r="4" fill="#B3202E"/>
+      <!-- Eye -->
+      <circle cx="108" cy="54" r="2" fill="#333"/>
+      <!-- Antler 1 (left) -->
+      <path d="M92,48 Q85,40 80,35 Q75,30 72,38 Q70,45 75,52 Q80,48 92,48" stroke="#8B7D6B" stroke-width="3" fill="none"/>
+      <path d="M75,32 Q70,28 68,34 Q72,40 76,46" stroke="#8B7D6B" stroke-width="2" fill="none"/>
+      <!-- Antler 2 (right) -->
+      <path d="M102,46 Q108,38 114,34 Q120,30 124,38 Q126,46 122,52 Q116,46 102,46" stroke="#8B7D6B" stroke-width="3" fill="none"/>
+      <path d="M125,32 Q130,28 132,34 Q130,40 126,46" stroke="#8B7D6B" stroke-width="2" fill="none"/>
+      <!-- Legs -->
+      <path d="M42,90 Q44,100 40,110" stroke="#8B7D6B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M56,90 Q58,100 54,110" stroke="#8B7D6B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M74,90 Q76,100 72,110" stroke="#8B7D6B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M88,90 Q90,100 86,110" stroke="#8B7D6B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <!-- Hooves -->
+      <path d="M38,110 L44,112 M52,110 L58,112 M70,110 L76,112 M84,110 L90,112" stroke="#5D4037" stroke-width="2" fill="none"/>
+      <!-- Harness -->
+      <path d="M85,68 Q92,66 98,72 Q95,78 88,76 Q82,74 85,68" fill="#5D4037" opacity="0.8"/>
     </g>
 
     <!-- Reins connecting reindeer to sleigh -->
-    <path d="M24,70 Q52,80 68,86" stroke="#5D4037" stroke-width="2" fill="none"/>
-    <path d="M48,70 Q66,78 68,86" stroke="#5D4037" stroke-width="2" fill="none"/>
+    <path d="M98,72 Q130,80 170,86" stroke="#5D4037" stroke-width="2" fill="none"/>
+    <path d="M115,70 Q145,78 170,84" stroke="#5D4037" stroke-width="2" fill="none"/>
 
-    <!-- Sleigh body with gold detail -->
-    <path d="M22,100 Q56,90 90,92 Q124,90 158,100 L166,112 L20,112 Z" fill="#B3202E"/>
-    <path d="M20,112 L16,116 M166,112 L170,116" stroke="#5D4037" stroke-width="2" fill="none"/>
-    <rect x="60" y="92" width="40" height="14" fill="#F2C14E" rx="4"/>
-    <circle cx="72" cy="100" r="2.5" fill="#FFF6E8"/>
+    <!-- Sleigh body -->
+    <path d="M20,110 Q60,100 110,102 Q160,100 200,110 L215,125 L15,125 Z" fill="#B3202E"/>
+    <!-- Sleigh runners -->
+    <path d="M15,125 L10,132 M215,125 L220,132" stroke="#5D4037" stroke-width="3" fill="none"/>
+    <path d="M10,132 Q60,128 110,130 Q160,128 220,132" stroke="#5D4037" stroke-width="3" fill="none"/>
+    <!-- Gold detail on sleigh -->
+    <path d="M40,104 Q90,100 140,102 Q190,100 180,108" stroke="#F2C14E" stroke-width="4" fill="none"/>
+    <rect x="95" y="104" width="20" height="12" fill="#F2C14E" rx="3"/>
+    <circle cx="110" cy="110" r="2.5" fill="#FFF6E8"/>
 
-    <!-- Santa seated -->
-    <g class="santa">
-      <circle cx="72" cy="78" r="9" fill="#FFF6E8"/>
-      <path d="M65,78 Q72,72 79,78" stroke="#B3202E" stroke-width="2.5" fill="none"/>
-      <path d="M63,82 Q72,92 81,82 Q72,74 63,82" fill="#FFFFFF" opacity="0.98"/>
-      <rect x="66" y="86" width="12" height="10" fill="#B3202E"/>
-      <rect x="66" y="86" width="12" height="2" fill="#F2C14E"/>
+    <!-- Santa seated in sleigh -->
+    <g class="santa" transform="translate(90, 40)">
+      <!-- Hat -->
+      <path d="M-5,0 Q15,-25 45,0 Q55,-10 55,15 Q45,25 15,25 Q5,15 -5,0" fill="#B3202E"/>
+      <path d="M-5,15 Q15,25 45,15" stroke="#FFF6E8" stroke-width="3" fill="none"/>
+      <circle cx="45" cy="0" r="5" fill="#FFF6E8"/>
+      <!-- Face -->
+      <circle cx="20" cy="18" r="8" fill="#FFF6E8"/>
+      <!-- Eyes -->
+      <circle cx="16" cy="15" r="1.5" fill="#333"/>
+      <circle cx="24" cy="15" r="1.5" fill="#333"/>
+      <!-- Nose -->
+      <circle cx="20" cy="20" r="2" fill="#B3202E"/>
+      <!-- Beard -->
+      <path d="M10,26 Q20,36 30,26 Q25,32 20,30 Q15,32 10,26" fill="#FFFFFF" opacity="0.98"/>
+      <!-- Suit body -->
+      <path d="M10,30 Q20,42 30,30 Q25,40 20,35 Q15,40 10,30" fill="#B3202E"/>
+      <!-- Belt -->
+      <path d="M12,33 Q20,32 28,33" stroke="#5D4037" stroke-width="2" fill="none"/>
+      <rect x="18" y="31" width="4" height="4" fill="#F2C14E"/>
+      <!-- Arms -->
+      <path d="M8,32 Q2,40 4,48" stroke="#B3202E" stroke-width="3" fill="none"/>
+      <path d="M32,32 Q38,40 36,48" stroke="#B3202E" stroke-width="3" fill="none"/>
+      <!-- Hands -->
+      <circle cx="4" cy="48" r="2.5" fill="#FFF6E8"/>
+      <circle cx="36" cy="48" r="2.5" fill="#FFF6E8"/>
     </g>
   </svg>
 </div>
