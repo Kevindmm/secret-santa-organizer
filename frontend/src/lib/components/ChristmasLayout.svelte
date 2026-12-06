@@ -385,7 +385,7 @@
     z-index: var(--z-santa);
     /* Empieza fuera de pantalla a la izquierda; la animación lo lleva a la derecha. */
     transform: translateX(-140px);
-    animation: santa-fly 40s linear 6s infinite;   /* ~24 s de vuelo, ~16 s de reposo */
+    animation: santa-fly 20s linear infinite;   /* cruza la pantalla y repite, sin desaparecer */
   }
 
   .santa-svg {
@@ -409,25 +409,18 @@
   .trail-7 { animation: twinkle-1 2.7s ease-in-out infinite 3.6s; }
 
   @keyframes santa-fly {
-    /* Arco suave: entra por arriba-izquierda, baja hacia el centro y vuelve
-       arriba al salir por la derecha. Siempre dentro de la pantalla:
-       - X va de -140px (fuera, entra) a calc(100vw - 140px) (borde derecho, dentro).
-       - Y va entre -2vh y +2vh desde top:10vh, así que nunca sale ni por arriba
-         ni por abajo. Empieza arriba (-2vh), baja (+2vh en el centro), termina arriba. */
+    /* Camino simple: entra por arriba-izquierda, cruza y sale por abajo-derecha.
+       Bucle infinito: al llegar al final vuelve al principio sin desaparecer.
+       Siempre dentro de la pantalla: X entre -140px y calc(100vw - 140px),
+       Y entre -2vh y +4vh desde top:10vh. */
     0% {
       transform: translateX(-140px) translateY(-2vh);
-    }
-    25% {
-      transform: translateX(calc(25vw - 70px)) translateY(0);
     }
     50% {
       transform: translateX(calc(50vw - 70px)) translateY(2vh);
     }
-    75% {
-      transform: translateX(calc(75vw - 70px)) translateY(0);
-    }
     100% {
-      transform: translateX(calc(100vw - 140px)) translateY(-2vh);
+      transform: translateX(calc(100vw - 140px)) translateY(4vh);
     }
   }
 
