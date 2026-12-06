@@ -19,14 +19,23 @@
 
   let flightEl: HTMLElement | null = null;
   let artEl: HTMLElement | null = null;
+  let trailCanvas: HTMLCanvasElement | null = null;
   let flightTl: gsap.core.Timeline | null = null;
   let floatTl: gsap.core.Timeline | null = null;
   let resizeListener: (() => void) | null = null;
   let trailFrame: number | null = null;
+  let lastTrailSample = 0;
 
   const TRAIL_DURATION = 3500;
-  let trailPoints: Array<{ x: number; y: number; time: number }> = $state.raw([]);
-  let trailSegments: Array<{ d: string; opacity: number }> = $state([]);
+  const TRAIL_SAMPLE_INTERVAL = 25;
+
+  interface TrailPoint {
+    x: number;
+    y: number;
+    time: number;
+  }
+
+  let trailPoints: TrailPoint[] = [];
 
   function cleanup() {
     if (flightTl) {
@@ -50,44 +59,117 @@
 
   function clearTrail() {
     trailPoints = [];
-    trailSegments = [];
+    lastTrailSample = 0;
+    if (trailCanvas) {
+      const ctx = trailCanvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+      }
+    }
   }
 
-  function rebuildTrailSegments(): void {
-    const now = performance.now();
-    const cutoff = now - TRAIL_DURATION;
+  function resizeTrailCanvas() {
+    if (!trailCanvas) return;
 
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    trailCanvas.width = Math.round(window.innerWidth * dpr);
+    trailCanvas.height = Math.round(window.innerHeight * dpr);
+
+    trailCanvas.style.width = `${window.innerWidth}px`;
+    trailCanvas.style.height = `${window.innerHeight}px`;
+
+    const ctx = trailCanvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    clearTrail();
+  }
+
+  function getTrailPosition(art: HTMLElement) {
+    const bounds = art.getBoundingClientRect();
+
+    return {
+      x: bounds.left + bounds.width * 0.12,
+      y: bounds.top + bounds.height * 0.72,
+    };
+  }
+
+  function drawTrail(now: number) {
+    if (!trailCanvas || trailPoints.length < 2) return;
+
+    const ctx = trailCanvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+
+    const cutoff = now - TRAIL_DURATION;
     while (trailPoints.length > 0 && trailPoints[0].time < cutoff) {
       trailPoints.shift();
     }
 
-    if (trailPoints.length < 2) {
-      trailSegments = [];
-      return;
-    }
+    if (trailPoints.length < 2) return;
 
-    const segments: Array<{ d: string; opacity: number }> = [];
-    for (let i = 1; i < trailPoints.length; i++) {
-      const p0 = trailPoints[i - 1];
-      const p1 = trailPoints[i];
+    const points = trailPoints;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[i];
+      const p1 = points[i + 1];
+
       const age = now - p1.time;
-      const opacity = Math.max(0, 1 - age / TRAIL_DURATION) * 0.85;
+      const progress = Math.max(0, Math.min(1, age / TRAIL_DURATION));
+      const opacity = Math.pow(1 - progress, 1.6);
       if (opacity <= 0) continue;
-      segments.push({
-        d: `M ${p0.x.toFixed(1)},${p0.y.toFixed(1)} L ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`,
-        opacity,
-      });
+
+      const width = 4 * (1 - progress * 0.75);
+      const cpX = (p0.x + p1.x) * 0.5;
+      const cpY = (p0.y + p1.y) * 0.5;
+
+      // Outer glow
+      ctx.save();
+      ctx.strokeStyle = `rgba(242, 193, 78, ${opacity * 0.3})`;
+      ctx.lineWidth = width * 1.8;
+      ctx.shadowColor = '#F2C14E';
+      ctx.shadowBlur = 6;
+      ctx.globalAlpha = opacity * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.quadraticCurveTo(cpX, cpY, p1.x, p1.y);
+      ctx.stroke();
+      ctx.restore();
+
+      // Inner core
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 244, 215, ${opacity})`;
+      ctx.lineWidth = width;
+      ctx.globalAlpha = opacity;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.quadraticCurveTo(cpX, cpY, p1.x, p1.y);
+      ctx.stroke();
+      ctx.restore();
     }
-    trailSegments = segments;
   }
 
   function updateTrailFromTick() {
-    if (!artEl) return;
-    const bounds = artEl.getBoundingClientRect();
-    const trailX = bounds.left + bounds.width * 0.5;
-    const trailY = bounds.top + bounds.height * 0.5;
-    trailPoints.push({ x: trailX, y: trailY, time: performance.now() });
-    rebuildTrailSegments();
+    if (!artEl || paused || reducedMotion) return;
+
+    const now = performance.now();
+
+    if (now - lastTrailSample < TRAIL_SAMPLE_INTERVAL) return;
+
+    lastTrailSample = now;
+
+    const position = getTrailPosition(artEl);
+
+    trailPoints.push({
+      ...position,
+      time: now,
+    });
+
+    drawTrail(now);
   }
 
   function buildAnimation() {
@@ -171,6 +253,9 @@
       motionPath: { path: p4, type: 'thru', autoRotate: false },
     });
 
+    // Size and prepare the trail canvas before starting the ticker.
+    resizeTrailCanvas();
+
     // Drive trail updates from GSAP's ticker (synced with animation frames).
     gsap.ticker.add(updateTrailFromTick);
     trailFrame = 1;
@@ -241,37 +326,12 @@
   bind:this={flightEl}
   aria-hidden="true"
 >
-  <!-- Golden trail: full-screen SVG, coordinates in viewport pixels. -->
-  <svg
-    class="santa-trail-svg"
-    focusable="false"
+  <!-- Golden trail: full-screen Canvas, coordinates in viewport pixels. -->
+  <canvas
+    bind:this={trailCanvas}
+    class="santa-trail-canvas"
     aria-hidden="true"
-    width="100vw"
-    height="100vh"
-    style="position: fixed; inset: 0; display: block; pointer-events: none; z-index: 59;"
-  >
-    <defs>
-      <filter id="santa-trail-glow" x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur stdDeviation="2.5" result="blur" />
-        <feMerge>
-          <feMergeNode in="blur" />
-          <feMergeNode in="SourceGraphic" />
-        </feMerge>
-      </filter>
-    </defs>
-    {#each trailSegments as segment}
-      <path
-        d={segment.d}
-        fill="none"
-        stroke="#F2C14E"
-        stroke-width="3"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        filter="url(#santa-trail-glow)"
-        opacity={segment.opacity}
-      />
-    {/each}
-  </svg>
+  ></canvas>
 
   <div class="santa-sleigh-art" bind:this={artEl}>
     <svg
@@ -406,6 +466,8 @@
   }
 
   .santa-sleigh-art {
+    position: relative;
+    z-index: 60;
     --santa-width: 190px;
     width: var(--santa-width);
     height: auto;
@@ -419,10 +481,13 @@
     display: block;
   }
 
-  .santa-trail-svg {
-    width: 100vw;
-    height: 100vh;
-    display: block;
+  .santa-trail-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 59;
   }
 
   @media (max-width: 479px) {
