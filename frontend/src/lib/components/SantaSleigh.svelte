@@ -19,18 +19,23 @@
 
   let flightEl: HTMLElement | null = null;
   let artEl: HTMLElement | null = null;
+  let svgEl: SVGSVGElement | null = null;
   let flightTl: gsap.core.Timeline | null = null;
   let floatTl: gsap.core.Timeline | null = null;
   let motionPathEl: SVGPathElement | null = null;
   let resizeListener: (() => void) | null = null;
 
-  function buildPath(w: number, h: number): string {
-    // One smooth shallow arc: left -> gentle rise in middle -> descend to right.
+  function getArtWidth(): number {
+    if (!artEl) return 400;
+    return artEl.offsetWidth || 400;
+  }
+
+  function buildPath(containerWidth: number, artWidth: number): string {
+    // Simple horizontal path: start outside left edge, end outside right edge.
     // All coordinates are numeric SVG units; no vh/vw inside path data.
-    const startY = h * 0.10;
-    const midY = h * 0.085;
-    const endX = w - 160; // leave room for sleigh width so it never leaves viewport
-    return `M 0,${startY} Q ${w * 0.5},${midY} ${endX},${startY}`;
+    const startX = -artWidth;
+    const endX = containerWidth + artWidth;
+    return `M ${startX},0 L ${endX},0`;
   }
 
   function cleanup() {
@@ -42,8 +47,8 @@
       floatTl.kill();
       floatTl = null;
     }
-    if (motionPathEl) {
-      motionPathEl.remove();
+    if (motionPathEl && motionPathEl.parentNode) {
+      motionPathEl.parentNode.removeChild(motionPathEl);
       motionPathEl = null;
     }
     if (resizeListener) {
@@ -57,20 +62,21 @@
 
     const flight = flightEl;
     const art = artEl;
-    if (!flight || !art) return;
+    const svg = svgEl;
+    if (!flight || !art || !svg) return;
 
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const containerWidth = window.innerWidth;
+    const artWidth = getArtWidth();
 
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', buildPath(w, h));
-    document.documentElement.appendChild(path);
+    path.setAttribute('d', buildPath(containerWidth, artWidth));
+    svg.appendChild(path);
     motionPathEl = path;
 
-    // Main flight: left -> right -> left (yoyo), single timeline, no autoRotate.
-    flightTl = gsap.timeline({ repeat: -1, yoyo: true });
+    // Main flight: left -> right only, no yoyo, no autoRotate.
+    flightTl = gsap.timeline({ repeat: -1 });
     flightTl.to(flight, {
-      duration: 20,
+      duration: 16,
       ease: 'none',
       motionPath: {
         path,
@@ -81,12 +87,11 @@
       }
     });
 
-    // Subtle independent float on the inner art element only.
+    // Subtle independent float on the inner art element only (orientation fixed).
     floatTl = gsap.timeline({ repeat: -1, yoyo: true });
     floatTl.to(art, {
       duration: 4,
       y: -3,
-      rotation: 1,
       ease: 'sine.inOut'
     });
 
@@ -95,8 +100,6 @@
       floatTl.pause();
       gsap.set(flight, { clearProps: 'transform' });
       gsap.set(art, { clearProps: 'transform' });
-      flight.style.opacity = '0.8';
-      art.style.opacity = '0.8';
     }
 
     if (paused) {
@@ -104,11 +107,13 @@
       floatTl.pause();
     }
 
-    // Rebuild path on viewport resize so the arc stays correct.
+    // Rebuild path on viewport resize so the full-screen travel stays correct.
     resizeListener = () => {
       const w2 = window.innerWidth;
-      const h2 = window.innerHeight;
-      path.setAttribute('d', buildPath(w2, h2));
+      const artWidth2 = getArtWidth();
+      if (motionPathEl) {
+        motionPathEl.setAttribute('d', buildPath(w2, artWidth2));
+      }
       flightTl?.invalidate();
     };
     window.addEventListener('resize', resizeListener);
@@ -134,6 +139,7 @@
     cleanup();
     flightEl = null;
     artEl = null;
+    svgEl = null;
   });
 </script>
 
@@ -143,7 +149,7 @@
   aria-hidden="true"
 >
   <div class="santa-sleigh-art" bind:this={artEl}>
-    <svg class="santa-svg" viewBox="0 0 400 200" focusable="false">
+    <svg class="santa-svg" viewBox="0 0 400 200" focusable="false" bind:this={svgEl}>
       <defs>
         <symbol id="ss-star" viewBox="0 0 24 24">
           <path d="M12 2l3 7 7 1-5 5 1 7L12 16l-7 1-5-5 7-1z" fill="#F2C14E"/>
