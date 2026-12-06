@@ -1,8 +1,10 @@
-<!-- frontend/src/lib/components/ChristmasLayout.svelte -->
+<!-- frontend/src/lib/components/ChristmasLayout.svelte ---
+     Main layout shell. Santa sleigh animation lives in SantaSleigh.svelte. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Snowflake } from 'lucide-svelte';
   import { t } from '$lib/i18n/index.svelte.js';
+  import SantaSleigh from './SantaSleigh.svelte';
   import BackendStatus from './BackendStatus.svelte';
   import SantaPanel from './SantaPanel.svelte';
   import LanguageToggle from './LanguageToggle.svelte';
@@ -12,11 +14,13 @@
     title?: string;
     /** Wider main column, used by the home workspace. */
     wide?: boolean;
+    /** Page content rendered inside main. */
     children?: Snippet;
   }
 
   let { title, wide = false, children }: Props = $props();
 
+  /* Snowfall particles */
   interface SnowflakeParticle {
     id: number;
     left: number;
@@ -30,7 +34,6 @@
   }
 
   let snowflakes = $state<SnowflakeParticle[]>([]);
-
   const SNOWFLAKE_TYPES = ['❄', '❅', '❆', '✦'];
 
   function getRandomSnowflakeType(): string {
@@ -38,9 +41,6 @@
   }
 
   $effect(() => {
-    // Always render the snow. With reduced motion it stays still instead of
-    // disappearing, so the winter night remains part of the identity. Effects
-    // only run in the browser, so the server renders an empty sky.
     snowflakes = Array.from({ length: 18 }, (_, i) => ({
       id: i,
       left: Math.random() * 100,
@@ -54,12 +54,10 @@
     }));
   });
 
-  /** Papá Noel, la estela, la nieve y la guirnalda se pausan con esta clase. */
+  /* Pause preference (localStorage + aria-pressed, synced to SantaSleigh) */
   let paused = $state(false);
 
   $effect(() => {
-    // Solo en navegador. La clase se añade al <html> (fuera del árbol de Svelte),
-    // así que no hay problema de hidratación.
     const stored = localStorage.getItem('ss-animations-paused');
     if (stored !== null) {
       paused = stored === 'true';
@@ -74,7 +72,7 @@
   }
 
   function handleAssignment(gameCode: string) {
-    console.log('Amigos secretos asignados para:', gameCode);
+    console.log('Friends assigned for game:', gameCode);
   }
 </script>
 
@@ -100,41 +98,7 @@
       {/each}
     </div>
 
-    <!-- Papá Noel en trineo: capa decorativa de fondo, fuera del flujo.
-         Vuela de izquierda a derecha siempre activo (también en móvil).
-         La estela viaja con él: estrellas hijas del mismo elemento animado. -->
-    <div class="santa-sleigh" aria-hidden="true">
-      <svg class="santa-svg" viewBox="0 0 200 110" focusable="false">
-        <defs>
-          <symbol id="star" viewBox="0 0 24 24">
-            <path d="M12 2l3 7 7 1-5 5 1 7L12 16l-7 1-5-5 7-1z" fill="currentColor"/>
-          </symbol>
-        </defs>
-
-        <!-- Estela: estrellas detrás del trineo (a la izquierda), cada una
-             más pequeña y tenue que la anterior. Viajan con el trineo. -->
-        <use href="#star" x="2" y="92" width="6" height="6" opacity="0.2" class="trail-star trail-1"/>
-        <use href="#star" x="10" y="90" width="8" height="8" opacity="0.3" class="trail-star trail-2"/>
-        <use href="#star" x="18" y="88" width="10" height="10" opacity="0.4" class="trail-star trail-3"/>
-        <use href="#star" x="2" y="84" width="6" height="6" opacity="0.2" class="trail-star trail-4"/>
-        <use href="#star" x="10" y="82" width="8" height="8" opacity="0.3" class="trail-star trail-5"/>
-        <use href="#star" x="18" y="80" width="10" height="10" opacity="0.4" class="trail-star trail-6"/>
-        <use href="#star" x="2" y="76" width="5" height="5" opacity="0.15" class="trail-star trail-7"/>
-
-        <!-- Trineo base -->
-        <path d="M28,94 Q60,88 92,94 Q124,88 152,94 L158,106 L22,106 Z" fill="#f2c14e" opacity="0.92"/>
-        <path d="M22,106 L18,110 M158,106 L162,110" stroke="#8a5a00" stroke-width="2" fill="none"/>
-        <!-- Papá Noel -->
-        <circle cx="72" cy="70" r="12" fill="#fff6e8"/>
-        <path d="M60,56 Q72,50 84,56" stroke="#b3202e" stroke-width="3" fill="none"/>
-        <path d="M63,70 Q72,82 81,70 Q72,62 63,70" fill="#f3e6d2" opacity="0.97"/>
-        <rect x="66" y="78" width="12" height="16" fill="#b3202e"/>
-        <!-- Reno izquierdo -->
-        <path d="M42,90 L36,82 L30,86 L24,78" stroke="#f3e6d2" stroke-width="3" fill="none" stroke-linecap="round"/>
-        <!-- Reno derecho -->
-        <path d="M136,90 L142,82 L148,86 L154,78" stroke="#f3e6d2" stroke-width="3" fill="none" stroke-linecap="round"/>
-      </svg>
-    </div>
+    <SantaSleigh {paused} />
   </div>
 
   <div class="app-shell">
@@ -182,22 +146,12 @@
 </div>
 
 <style>
-  /* Pause the ambient animation while a modal is open: it is hidden behind
-     the scrim anyway and repainting it on every frame makes the sheet
-     stutter on phones. */
-  :global(html.modal-open) .snowflake {
-    animation-play-state: paused;
-  }
-
   .christmas-layout {
     position: relative;
     isolation: isolate;
     min-height: 100vh;
     min-height: 100dvh;
-    background:
-      radial-gradient(ellipse 90% 60% at 50% -12%, rgba(47, 122, 94, 0.24), transparent 70%),
-      radial-gradient(ellipse 60% 50% at 100% 8%, rgba(179, 32, 46, 0.1), transparent 70%),
-      linear-gradient(180deg, var(--night-900) 0%, var(--night-950) 100%);
+    background: linear-gradient(180deg, var(--night-900) 0%, var(--night-950) 100%);
   }
 
   .ambient {
@@ -241,6 +195,15 @@
     animation-timing-function: linear;
     animation-iteration-count: infinite;
     user-select: none;
+  }
+
+  @keyframes snowfall {
+    from {
+      transform: translate3d(0, -10vh, 0) rotate(0deg);
+    }
+    to {
+      transform: translate3d(var(--drift, 40px), 112vh, 0) rotate(320deg);
+    }
   }
 
   .app-shell {
@@ -362,139 +325,12 @@
     text-underline-offset: 3px;
   }
 
-  @keyframes snowfall {
-    from {
-      transform: translate3d(0, -10vh, 0) rotate(0deg);
-    }
-    to {
-      transform: translate3d(var(--drift, 40px), 112vh, 0) rotate(320deg);
-    }
-  }
-
-  /* ======================== Papá Noel en trineo ======================== */
-  /* Capa decorativa de fondo, fuera del flujo. Vuela de izquierda a derecha,
-     siempre activo (también en móvil). Va por debajo del contenido.
-     Nunca sale del viewport ni desaparece. */
-  .santa-sleigh {
-    position: fixed;
-    top: 10vh;
-    left: 0;
-    --santa-width: 140px;
-    width: var(--santa-width);
-    height: auto;
-    opacity: 0.8; /* algo translúcido para no competir con la lectura */
-    pointer-events: none;
-    z-index: 60; /* por encima del contenido (app-shell: 10, header: 50) */
-    /* Empieza dentro de pantalla, arriba-izquierda. La animación lo lleva a la derecha. */
-    transform: translateX(0);
-    animation: santa-fly 20s linear infinite alternate;   /* va y vuelve, nunca desaparece */
-  }
-
-  .santa-svg {
-    width: 100%;
-    height: auto;
-    display: block;
-  }
-
-  /* Estela: estrellas hijas del mismo elemento animado, siguen el arco
-     automáticamente. Parpadeo escalonado con 3 keyframes compartidos. */
-  .trail-star {
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-  }
-  .trail-1 { animation: twinkle-1 3s ease-in-out infinite; }
-  .trail-2 { animation: twinkle-2 3.4s ease-in-out infinite 0.6s; }
-  .trail-3 { animation: twinkle-3 2.8s ease-in-out infinite 1.2s; }
-  .trail-4 { animation: twinkle-1 3.1s ease-in-out infinite 1.8s; }
-  .trail-5 { animation: twinkle-2 2.9s ease-in-out infinite 2.4s; }
-  .trail-6 { animation: twinkle-3 3.3s ease-in-out infinite 3s; }
-  .trail-7 { animation: twinkle-1 2.7s ease-in-out infinite 3.6s; }
-
-  @keyframes santa-fly {
-    /* Camino de ida y vuelta: empieza arriba-izquierda, cruza hasta
-       abajo-derecha y vuelve. Nunca sale de la pantalla, nunca desaparece. */
-    0% {
-      transform: translateX(0) translateY(-2vh);
-    }
-    100% {
-      transform: translate3d(
-        calc(100vw - var(--santa-width)),
-        4vh,
-        0
-      );
-    }
-  }
-
-  @keyframes twinkle-1 {
-    0%, 100% { opacity: 0.2; }
-    50% { opacity: 0.6; }
-  }
-  @keyframes twinkle-2 {
-    0%, 100% { opacity: 0.3; }
-    50% { opacity: 0.8; }
-  }
-  @keyframes twinkle-3 {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 0.9; }
-  }
-
-  /* Pausa cuando el panel Santa está abierto (cubre el cielo, ahorra batería). */
-  :global(html.modal-open) .santa-sleigh,
-  :global(html.modal-open) .santa-svg {
-    animation-play-state: paused !important;
-  }
-
-  /* Pausa global elegida por el visitante (WCAG 2.2.2): Papá Noel, estela,
-     nieve y guirnalda quedan visibles y quietas. */
-  :global(html.animations-paused) .santa-sleigh,
-  :global(html.animations-paused) .santa-svg,
-  :global(html.animations-paused) .trail-star,
-  :global(html.animations-paused) .snowflake {
-    animation-play-state: paused !important;
-  }
-
-  /* app.css congela TODAS las animaciones bajo prefers-reduced-motion.
-     Santa siempre vuela (petición del usuario): se exime con !important. */
-  @media (prefers-reduced-motion: reduce) {
-    .santa-sleigh {
-      animation: santa-fly 20s linear infinite alternate !important;
-      animation-duration: 20s !important;
-      animation-iteration-count: infinite !important;
-    }
-    .trail-star {
-      animation: none !important;
-      opacity: 0.65 !important;
-    }
-  }
-
-  /* Santa siempre vuela (petición del usuario): no se congela bajo
-     prefers-reduced-motion. Solo se pausa con el botón de pausa o el
-     panel Santa abierto. */
-
-  /* Móvil: trineo más pequeño (~72 px) y translúcido. */
-  @media (max-width: 479px) {
-    .santa-sleigh {
-      --santa-width: 72px;
-      top: 6vh;
-      opacity: 0.75;
-    }
-  }
-
-  @media (min-width: 640px) {
-    .santa-sleigh {
-      --santa-width: 140px;
-      top: 10vh;
-    }
-  }
-
-  /* Botón de pausa en el pie: mismo formato que el enlace de Privacidad. */
   .btn-pause {
     background: transparent;
     border: none;
     color: var(--cream-200);
     font: inherit;
     font-size: 0.76rem;
-    /* Zona táctil ≥ 44 px, igual que el enlace de Privacidad. */
     padding-block: 16px;
     margin-block: -16px;
     cursor: pointer;
@@ -502,9 +338,11 @@
     text-decoration-color: rgba(243, 230, 210, 0.45);
     text-underline-offset: 3px;
   }
+
   .btn-pause:hover {
     text-decoration-color: var(--cream-100);
   }
+
   .btn-pause[aria-pressed="true"] {
     color: var(--gold-300);
     text-decoration-color: rgba(242, 193, 78, 0.45);
@@ -515,23 +353,10 @@
       padding-right: max(0.75rem, env(safe-area-inset-right));
       padding-left: max(0.75rem, env(safe-area-inset-left));
     }
-
-    .brand {
-      gap: 0.45rem;
-    }
-
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-    }
-
-    .brand-eyebrow {
-      display: none;
-    }
-
-    .brand-title {
-      font-size: 0.88rem;
-    }
+    .brand { gap: 0.45rem; }
+    .brand-mark { width: 34px; height: 34px; }
+    .brand-eyebrow { display: none; }
+    .brand-title { font-size: 0.88rem; }
   }
 
   @media (min-width: 640px) {
@@ -540,31 +365,6 @@
       padding-right: 1.5rem;
       padding-left: 1.5rem;
     }
-
-    .brand-title {
-      font-size: 1.02rem;
-    }
-  }
-
-  @media (min-width: 1100px) {
-    .app-main.wide {
-      padding: 3rem 3rem 4rem;
-    }
-  }
-
-  /* A 360 px la marca completa cabe si se compacta unos píxeles. */
-  @media (max-width: 380px) {
-    .brand {
-      gap: 0.35rem;
-    }
-
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-    }
-
-    .brand-title {
-      font-size: 0.88rem;
-    }
+    .brand-title { font-size: 1.02rem; }
   }
 </style>
