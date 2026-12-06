@@ -24,18 +24,25 @@
   let floatTl: gsap.core.Timeline | null = null;
   let resizeListener: (() => void) | null = null;
   let trailFrame: number | null = null;
-  let lastTrailSample = 0;
+  let lastTrailSpawn = 0;
 
   const TRAIL_DURATION = 3500;
-  const TRAIL_SAMPLE_INTERVAL = 25;
+  const TRAIL_SPAWN_INTERVAL = 95;
 
-  interface TrailPoint {
+  interface TrailParticle {
     x: number;
     y: number;
-    time: number;
+    size: number;
+    color: string;
+    opacity: number;
+    birthTime: number;
+    lifetime: number;
+    velocityX: number;
+    velocityY: number;
+    sparkle: boolean;
   }
 
-  let trailPoints: TrailPoint[] = [];
+  let trailParticles: TrailParticle[] = [];
 
   function cleanup() {
     if (flightTl) {
@@ -68,8 +75,8 @@
   }
 
   function clearTrail() {
-    trailPoints = [];
-    lastTrailSample = 0;
+    trailParticles = [];
+    lastTrailSpawn = 0;
     clearCanvas();
   }
 
@@ -100,113 +107,91 @@
     };
   }
 
+  function spawnParticle(x: number, y: number, now: number) {
+    // Perpendicular offset around the sleigh's rear (10-28px).
+    const perpOffset = 10 + Math.random() * 18;
+    // Additional irregular horizontal/vertical variation (4-12px).
+    const jitterX = (Math.random() - 0.5) * 8;
+    const jitterY = (Math.random() - 0.5) * 8;
+
+    // Gentle independent velocity - not all particles move backward.
+    const vx = (Math.random() - 0.5) * 0.15;
+    const vy = (Math.random() - 0.5) * 0.15 - 0.05;
+
+    // Mostly small dots, occasional slightly larger sparkles.
+    const size = Math.random() > 0.9 ? 2 + Math.random() : 0.8 + Math.random() * 1.2;
+
+    // Lifetime around 3.5s with variation.
+    const lifetime = TRAIL_DURATION * (0.7 + Math.random() * 0.6);
+
+    const roll = Math.random();
+    const color = roll > 0.92 ? '#FFF4D7' : roll > 0.75 ? '#D4A017' : '#F2C14E';
+
+    trailParticles.push({
+      x: x + perpOffset * 0.3 + jitterX,
+      y: y + perpOffset * 0.7 + jitterY,
+      size,
+      color,
+      opacity: 0.5 + Math.random() * 0.5,
+      birthTime: now,
+      lifetime,
+      velocityX: vx,
+      velocityY: vy,
+      sparkle: Math.random() > 0.95,
+    });
+  }
+
   function drawTrail(now: number) {
-    if (!trailCanvas || trailPoints.length === 0) return;
+    if (!trailCanvas) return;
 
     const ctx = trailCanvas.getContext('2d');
     if (!ctx) return;
 
     clearCanvas();
 
+    // Remove expired particles.
     const cutoff = now - TRAIL_DURATION;
-    while (trailPoints.length > 0 && trailPoints[0].time < cutoff) {
-      trailPoints.shift();
+    let changed = false;
+    for (let i = trailParticles.length - 1; i >= 0; i--) {
+      const p = trailParticles[i];
+      const age = now - p.birthTime;
+      if (age >= p.lifetime) {
+        trailParticles.splice(i, 1);
+        changed = true;
+      }
     }
 
-    if (trailPoints.length === 0) return;
+    if (trailParticles.length === 0) return;
 
-    const points = trailPoints;
-    const n = points.length;
-
-    for (let i = 0; i < n; i++) {
-      const p = points[i];
-      const age = now - p.time;
-      const progress = Math.max(0, Math.min(1, age / TRAIL_DURATION));
-      const opacity = Math.pow(1 - progress, 1.8);
+    for (const p of trailParticles) {
+      const age = now - p.birthTime;
+      const progress = Math.max(0, Math.min(1, age / p.lifetime));
+      const opacity = p.opacity * (1 - progress);
       if (opacity <= 0.02) continue;
 
-      // Direction to the next sample, used for perpendicular dispersion.
-      let dirX = 0;
-      let dirY = 1;
-      if (i < n - 1) {
-        const dx = points[i + 1].x - p.x;
-        const dy = points[i + 1].y - p.y;
-        const len = Math.hypot(dx, dy) || 1;
-        dirX = dx / len;
-        dirY = dy / len;
-      }
-      const perpX = -dirY;
-      const perpY = dirX;
+      // Update position with gentle drift.
+      const px = p.x + p.velocityX * age * 0.001;
+      const py = p.y + p.velocityY * age * 0.001;
 
-      // More particles near the sleigh (recent, low progress), fewer further back.
-      const baseCount = i === n - 1 ? 4 : 2;
-      const count = Math.max(1, Math.floor(baseCount * (1 - progress * 0.5)));
+      ctx.globalAlpha = opacity;
 
-      // Larger near sleigh, more dispersed further behind.
-      const baseSize = 2.5 * (1 - progress * 0.5);
-      const spread = 4 * (1 - progress * 0.3);
-
-      for (let j = 0; j < count; j++) {
-        const t = j / Math.max(1, count - 1);
-        const offset = (t - 0.5) * spread;
-        const jitterX = (Math.random() - 0.5) * spread * 0.5;
-        const jitterY = (Math.random() - 0.5) * spread * 0.5;
-
-        const px = p.x + perpX * offset + jitterX;
-        const py = p.y + perpY * offset + jitterY;
-
-        const size = baseSize * (0.5 + Math.random() * 0.6);
-        const particleOpacity = opacity * (0.35 + Math.random() * 0.65);
-
-        // Mostly warm gold, some muted amber, occasional cream sparkle.
-        const roll = Math.random();
-        let color: string;
-        if (roll > 0.92) {
-          color = '#FFF4D7';
-        } else if (roll > 0.75) {
-          color = '#D4A017';
-        } else {
-          color = '#F2C14E';
-        }
-
-        drawParticle(ctx, px, py, size, particleOpacity, color);
+      if (p.sparkle) {
+        // Occasional tiny four-point star sparkle.
+        const s = p.size * 1.4;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(px - s / 4, py - s / 4, s / 2, s / 2);
+        ctx.fillRect(px - s / 8, py - s / 2, s / 4, s);
+        ctx.fillRect(px - s / 2, py - s / 8, s, s / 4);
+      } else {
+        // Small softly rendered golden dot.
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
-  }
 
-  function drawParticle(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    size: number,
-    opacity: number,
-    color: string
-  ) {
-    const glowSize = size * 2.2;
-
-    // Soft radial gradient for diffuse golden glow.
-    const gradient = ctx.createRadialGradient(x, y, 0, x, y, glowSize);
-    const alphaHex = Math.round(opacity * 255)
-      .toString(16)
-      .padStart(2, '0');
-    gradient.addColorStop(0, `${color}${alphaHex}`);
-    gradient.addColorStop(0.4, `${color}${alphaHex}`);
-    gradient.addColorStop(1, `${color}00`);
-
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.arc(x, y, glowSize, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Small solid core for brighter particles.
-    if (opacity > 0.45) {
-      ctx.fillStyle = color;
-      ctx.globalAlpha = opacity * 0.5;
-      ctx.beginPath();
-      ctx.arc(x, y, size * 0.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
+    ctx.globalAlpha = 1;
   }
 
   function updateTrailFromTick() {
@@ -214,16 +199,12 @@
 
     const now = performance.now();
 
-    if (now - lastTrailSample < TRAIL_SAMPLE_INTERVAL) return;
-
-    lastTrailSample = now;
-
-    const position = getTrailPosition(artEl);
-
-    trailPoints.push({
-      ...position,
-      time: now,
-    });
+    // Spawn a single particle every ~95ms, not every frame.
+    if (now - lastTrailSpawn >= TRAIL_SPAWN_INTERVAL) {
+      lastTrailSpawn = now;
+      const position = getTrailPosition(artEl);
+      spawnParticle(position.x, position.y, now);
+    }
 
     drawTrail(now);
   }
