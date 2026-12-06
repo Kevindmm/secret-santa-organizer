@@ -19,24 +19,11 @@
 
   let flightEl: HTMLElement | null = null;
   let artEl: HTMLElement | null = null;
-  let svgEl: SVGSVGElement | null = null;
+  let pathSvgEl: SVGSVGElement | null = null;
   let flightTl: gsap.core.Timeline | null = null;
   let floatTl: gsap.core.Timeline | null = null;
   let motionPathEl: SVGPathElement | null = null;
   let resizeListener: (() => void) | null = null;
-
-  function getArtWidth(): number {
-    if (!artEl) return 400;
-    return artEl.offsetWidth || 400;
-  }
-
-  function buildPath(containerWidth: number, artWidth: number): string {
-    // Simple horizontal path: start outside left edge, end outside right edge.
-    // All coordinates are numeric SVG units; no vh/vw inside path data.
-    const startX = -artWidth;
-    const endX = containerWidth + artWidth;
-    return `M ${startX},0 L ${endX},0`;
-  }
 
   function cleanup() {
     if (flightTl) {
@@ -62,18 +49,19 @@
 
     const flight = flightEl;
     const art = artEl;
-    const svg = svgEl;
-    if (!flight || !art || !svg) return;
-
-    const containerWidth = window.innerWidth;
-    const artWidth = getArtWidth();
+    const pathSvg = pathSvgEl;
+    if (!flight || !art || !pathSvg) return;
 
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', buildPath(containerWidth, artWidth));
-    svg.appendChild(path);
+    // Normalized coordinates: -1 = off-screen left, 2 = off-screen right,
+    // 0.1 = 10vh vertical position (matches top: 10vh design).
+    // No vh/vw units inside path data.
+    path.setAttribute('d', 'M -1,0.1 L 2,0.1');
+    pathSvg.appendChild(path);
     motionPathEl = path;
 
     // Main flight: left -> right only, no yoyo, no autoRotate.
+    // Covers entire screen: starts off-screen left, ends off-screen right.
     flightTl = gsap.timeline({ repeat: -1 });
     flightTl.to(flight, {
       duration: 16,
@@ -109,11 +97,8 @@
 
     // Rebuild path on viewport resize so the full-screen travel stays correct.
     resizeListener = () => {
-      const w2 = window.innerWidth;
-      const artWidth2 = getArtWidth();
-      if (motionPathEl) {
-        motionPathEl.setAttribute('d', buildPath(w2, artWidth2));
-      }
+      // Path coordinates are normalized (0-1 screen), so no rebuild needed
+      // for size changes. Invalidate to refresh MotionPath alignment.
       flightTl?.invalidate();
     };
     window.addEventListener('resize', resizeListener);
@@ -139,7 +124,7 @@
     cleanup();
     flightEl = null;
     artEl = null;
-    svgEl = null;
+    pathSvgEl = null;
   });
 </script>
 
@@ -148,8 +133,19 @@
   bind:this={flightEl}
   aria-hidden="true"
 >
+  <!-- Path container: full-screen SVG for MotionPathPlugin alignment.
+       Coordinates are normalized 0-1; no vh/vw inside path data. -->
+  <svg
+    class="santa-path-svg"
+    bind:this={pathSvgEl}
+    focusable="false"
+    aria-hidden="true"
+    viewBox="0 0 1 1"
+    preserveAspectRatio="none"
+  ></svg>
+
   <div class="santa-sleigh-art" bind:this={artEl}>
-    <svg class="santa-svg" viewBox="0 0 400 200" focusable="false" bind:this={svgEl}>
+    <svg class="santa-svg" viewBox="0 0 400 200" focusable="false">
       <defs>
         <symbol id="ss-star" viewBox="0 0 24 24">
           <path d="M12 2l3 7 7 1-5 5 1 7L12 16l-7 1-5-5 7-1z" fill="#F2C14E"/>
@@ -243,10 +239,19 @@
     position: fixed;
     top: 0;
     left: 0;
-    width: 100vw;
-    height: 0;
+    width: auto;
+    height: auto;
     pointer-events: none;
     z-index: 60;
+  }
+
+  .santa-path-svg {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    display: block;
   }
 
   .santa-sleigh-art {
