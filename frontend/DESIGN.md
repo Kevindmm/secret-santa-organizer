@@ -249,6 +249,7 @@ sistema de numeración decorativo.
 
   /* z-index */
   --z-snow: 1;
+  --z-santa: 1; /* trineo de Papá Noel, misma capa que la nieve */
   --z-garland: 2;
   --z-content: 10;
   --z-header: 50;
@@ -413,11 +414,66 @@ como texto sobre crema**: no cumple contraste y rompe la regla de la sección 2.
 - Un solo momento orquestado por pantalla: la entrada de la portada, no cada sección.
 - Entrada: el sobre sube 12 px y aparece; las etiquetas se posan con un pequeño retardo.
 - Nieve: 10–14 copos en móvil, 24 en escritorio; pausa con pestaña oculta.
-- Nada de animaciones en bucle salvo la guirnalda y la nieve.
+- **Papá Noel en trineo:** capa decorativa de fondo, fuera del flujo del layout. No
+  ocupa espacio, no empuja nada y no vive en la cabecera. Vuela de izquierda a
+  derecha, siempre activo — también en móvil. Solo se detiene con
+  `prefers-reduced-motion` (queda quieto y visible) o si el visitante pulsa el botón
+  de pausa del pie. Un pase dura ~9 s y un reposo ~3–4 s dentro del mismo keyframe.
+- **Estela:** 6–8 estrellas viajan con el trineo, como hijas del mismo elemento
+  animado, colocadas detrás (a la izquierda si vuela hacia la derecha), cada una más
+  pequeña y tenue que la anterior, con parpadeo de `opacity` escalonado mediante 2–3
+  keyframes compartidos. No hay fila separada ni `drift`. Un solo elemento con
+  `will-change`, nunca uno por estrella. Estrellas como SVG `<symbol>` definido una
+  vez y reutilizado con `<use>`. Peso total del trineo + estela ≤ 5 KB.
+- **Pills de estado:** nunca se animan. Hasta 100 filas en el panel; el estado se
+  comunica con icono + texto. Sin pulso de opacidad en ninguna fila.
+- **Farolillo:** respiración suave solo en estado `up`; parpadeo ámbar en `slow`;
+  apagado en `down`, según la sección 7.
 - **Reduced motion:** la guirnalda y la nieve quedan **estáticas y visibles**, no se
-  eliminan. El parpadeo de `slow` pasa a ámbar fijo. El sorteo muestra el estado final
-  sin barajar. La escena sigue siendo navideña sin movimiento.
+  eliminan. Papá Noel queda quieto y visible en un hueco del cielo. El parpadeo de
+  `slow` pasa a ámbar fijo. El sorteo muestra el estado final sin barajar. La escena
+  sigue siendo navideña sin movimiento.
 - Sin animar filas de la lista de participantes una por una.
+
+### Papá Noel en trineo — detalles de implementación
+
+- **SVG inline:** un `<symbol id="star">` definido una vez, reutilizado con
+  `<use>` para las 6–8 estrellas de la estela. Silueta de trineo, dos renos y Papá
+  Noel, relleno plano cálido (crema/oro), ≤ 5 KB en total (trineo + estela).
+  Sin imágenes, sin GIF, sin Lottie, sin canvas, sin dependencias nuevas.
+- **Capa:** `position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+  aria-hidden="true"`; `z-index: var(--z-santa)`. Debe ir **por debajo del contenido**
+  para no competir con la lectura. Nunca provoca scroll horizontal.
+- **Tamaño y opacidad:** ~72 px de ancho en móvil, algo mayor en escritorio, y algo
+  translúcido (`opacity` entre 0.7 y 0.9) para que no estorbe al titular ni a los
+  campos cuando pase detrás.
+- **Animación:** solo `transform`. El contenedor del trineo recorre la pantalla con
+  `translateX` lineal de izquierda a derecha; el mismo contenedor sube y baja con
+  `translateY` y `ease-in-out` formando un arco. Las estrellas de la estela son hijas
+  de ese mismo contenedor, así que siguen el arco automáticamente. Sin JS para animar,
+  sin `offset-path`, sin `filter`, sin `drop-shadow`, sin `box-shadow` animados.
+  `will-change` solo durante el vuelo.
+- **Cadencia:** ~9 s de vuelo + ~3–4 s de reposo dentro del mismo keyframe (fuera de
+  pantalla, a la derecha). Primer vuelo con `animation-delay` de ~6 s.
+- **Pausa:** `animation-play-state: paused` cuando la pestaña está oculta (como la
+  nieve), cuando el panel Santa está abierto (`html.modal-open`) y cuando el visitante
+  pulsa el botón de pausa del pie (`html.animations-paused`). La elección del botón se
+  guarda en `localStorage`.
+- **`prefers-reduced-motion`:** Papá Noel y la estela quedan quietos y visibles, igual
+  que guirnalda y nieve.
+- **Sustituye, no se suma:** si compite con nieve y guirnalda, reducir los copos de
+  nieve. No vuela mientras se anima el sorteo.
+
+### Botón de pausa (pie de página)
+
+- WCAG 2.2.2 (nivel A): una animación automática que dura más de 5 s necesita un
+  mecanismo de pausa. El botón vive en el pie, junto al enlace de privacidad.
+- Dos claves de i18n: `app.pauseAnimations` (en reproducción) y
+  `app.resumeAnimations` (pausado). `aria-pressed` refleja el estado.
+- Por defecto las animaciones están encendidas. Al pulsar, se añade la clase
+  `html.animations-paused`, que para Papá Noel, la estela, la nieve y la guirnalda
+  (quedan visibles y quietas). La elección se guarda en `localStorage` y se lee al
+  montar.
 
 ## 9. Prohibido
 

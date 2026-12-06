@@ -2,6 +2,8 @@
   "app.brandEyebrow": "Secret Santa",
   "app.brandTitle": "Amigo Invisible",
   "app.footer": "Hecho para que solo te preocupes de regalar.",
+  "app.pauseAnimations": "Pausar animaciones",
+  "app.resumeAnimations": "Reanudar animaciones",
   "app.description": "Organiza tu amigo invisible en minutos: crea el intercambio, comparte el código y deja que el sorteo y los emails se encarguen del resto.",
   "lang.label": "Idioma",
   "tabs.aria": "Acciones del organizador",
