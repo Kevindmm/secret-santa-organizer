@@ -162,7 +162,7 @@
 
     ctx.strokeStyle = color;
     ctx.globalAlpha = opacity;
-    ctx.lineWidth = Math.max(0.3, size * 0.2);
+    ctx.lineWidth = Math.max(0.2, size * 0.14);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
