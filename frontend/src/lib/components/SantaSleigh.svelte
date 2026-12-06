@@ -274,116 +274,123 @@
   </svg>
 
   <div class="santa-sleigh-art" bind:this={artEl}>
-    <svg class="santa-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" fill="none" role="img" aria-hidden="true">
-      <defs>
-        <linearGradient id="sleigh-red" x1="120" y1="130" x2="340" y2="205" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#D63B46"/>
-          <stop offset="1" stop-color="#8E1728"/>
-        </linearGradient>
-        <linearGradient id="santa-red" x1="190" y1="55" x2="280" y2="155" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#E64A50"/>
-          <stop offset="1" stop-color="#A91E31"/>
-        </linearGradient>
-      </defs>
+    <svg
+    class="santa-svg"
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 560 240"
+    fill="none"
+    role="img"
+    aria-hidden="true"
+  >
+    <defs>
+      <linearGradient id="sleigh-red" x1="120" y1="130" x2="340" y2="205" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#D63B46"/>
+        <stop offset="1" stop-color="#8E1728"/>
+      </linearGradient>
+      <linearGradient id="santa-red" x1="190" y1="55" x2="280" y2="155" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#E64A50"/>
+        <stop offset="1" stop-color="#A91E31"/>
+      </linearGradient>
+    </defs>
 
-      <!-- Magical star trail -->
-      <g fill="#F2C14E">
-        <path d="M25 151l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" opacity=".8"/>
-        <path d="M77 181l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" opacity=".65"/>
-        <path d="M105 139l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" opacity=".8"/>
-        <path d="M145 193l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" opacity=".5"/>
-        <circle cx="55" cy="205" r="3" opacity=".7"/>
-        <circle cx="125" cy="213" r="2" opacity=".6"/>
-        <circle cx="165" cy="155" r="2.5" opacity=".8"/>
-      </g>
-      <g stroke="#F2C14E" stroke-linecap="round" opacity=".5">
-        <path d="M18 132l45-10"/>
-        <path d="M48 224l55-12"/>
-        <path d="M90 119l38-8"/>
-      </g>
+    <!-- Magical star trail -->
+    <g fill="#F2C14E">
+      <path d="M25 151l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" opacity=".8"/>
+      <path d="M77 181l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" opacity=".65"/>
+      <path d="M105 139l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" opacity=".8"/>
+      <path d="M145 193l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" opacity=".5"/>
+      <circle cx="55" cy="205" r="3" opacity=".7"/>
+      <circle cx="125" cy="213" r="2" opacity=".6"/>
+      <circle cx="165" cy="155" r="2.5" opacity=".8"/>
+    </g>
+    <g stroke="#F2C14E" stroke-linecap="round" opacity=".5">
+      <path d="M18 132l45-10"/>
+      <path d="M48 224l55-12"/>
+      <path d="M90 119l38-8"/>
+    </g>
 
-      <!-- Reins -->
-      <g stroke="#70452E" stroke-width="4" stroke-linecap="round">
-        <path d="M320 143Q363 122 397 105"/>
-        <path d="M325 153Q410 149 466 119"/>
-      </g>
-      <g stroke="#D8A85C" stroke-width="2">
-        <path d="M320 143Q363 122 397 105"/>
-        <path d="M325 153Q410 149 466 119"/>
-      </g>
+    <!-- Reins -->
+    <g stroke="#70452E" stroke-width="4" stroke-linecap="round">
+      <path d="M320 143Q363 122 397 105"/>
+      <path d="M325 153Q410 149 466 119"/>
+    </g>
+    <g stroke="#D8A85C" stroke-width="2">
+      <path d="M320 143Q363 122 397 105"/>
+      <path d="M325 153Q410 149 466 119"/>
+    </g>
 
-      <!-- Rear reindeer -->
-      <g stroke="#62452F" stroke-linecap="round" stroke-linejoin="round">
-        <!-- Body -->
-        <ellipse cx="405" cy="147" rx="39" ry="20" fill="#A8794E" stroke-width="3"/>
-        <path d="M380 157l-9 37 8 2 14-34M421 158l-3 36 8 1 10-36" fill="#A8794E" stroke-width="4"/>
-        <path d="M369 195l-9 3m59-2l-8 3" stroke-width="4"/>
-        <!-- Neck and head -->
-        <path d="M430 139Q443 119 451 96l18 5q-5 29-20 49" fill="#B98A5D" stroke-width="3"/>
-        <ellipse cx="469" cy="94" rx="20" ry="14" transform="rotate(-12 469 94)" fill="#C99A6B" stroke-width="3"/>
-        <ellipse cx="487" cy="100" rx="10" ry="7" fill="#E8C6A0" stroke-width="2"/>
-        <circle cx="477" cy="89" r="2.8" fill="#30241D" stroke="none"/>
-        <circle cx="491" cy="99" r="3.5" fill="#B3202E" stroke="none"/>
-        <!-- Antlers -->
-        <path d="M461 82Q449 69 450 54m1 12l-12-9m12 18l-13 2" fill="none" stroke="#D8C09A" stroke-width="5"/>
-        <path d="M477 80Q484 66 481 51m0 12l11-9m-11 17l13 1" fill="none" stroke="#D8C09A" stroke-width="5"/>
-        <!-- Tail -->
-        <path d="M369 141q-14-12-19-3q7 13 19 10" fill="#F1E0C9" stroke-width="2"/>
-      </g>
+    <!-- Rear reindeer -->
+    <g stroke="#62452F" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Body -->
+      <ellipse cx="405" cy="147" rx="39" ry="20" fill="#A8794E" stroke-width="3"/>
+      <path d="M380 157l-9 37 8 2 14-34M421 158l-3 36 8 1 10-36" fill="#A8794E" stroke-width="4"/>
+      <path d="M369 195l-9 3m59-2l-8 3" stroke-width="4"/>
+      <!-- Neck and head -->
+      <path d="M430 139Q443 119 451 96l18 5q-5 29-20 49" fill="#B98A5D" stroke-width="3"/>
+      <ellipse cx="469" cy="94" rx="20" ry="14" transform="rotate(-12 469 94)" fill="#C99A6B" stroke-width="3"/>
+      <ellipse cx="487" cy="100" rx="10" ry="7" fill="#E8C6A0" stroke-width="2"/>
+      <circle cx="477" cy="89" r="2.8" fill="#30241D" stroke="none"/>
+      <circle cx="491" cy="99" r="3.5" fill="#B3202E" stroke="none"/>
+      <!-- Antlers -->
+      <path d="M461 82Q449 69 450 54m1 12l-12-9m12 18l-13 2" fill="none" stroke="#D8C09A" stroke-width="5"/>
+      <path d="M477 80Q484 66 481 51m0 12l11-9m-11 17l13 1" fill="none" stroke="#D8C09A" stroke-width="5"/>
+      <!-- Tail -->
+      <path d="M369 141q-14-12-19-3q7 13 19 10" fill="#F1E0C9" stroke-width="2"/>
+    </g>
 
-      <!-- Front reindeer -->
-      <g stroke="#62452F" stroke-linecap="round" stroke-linejoin="round">
-        <ellipse cx="490" cy="157" rx="30" ry="17" fill="#C18D5C" stroke-width="3"/>
-        <path d="M476 166l-5 28 7 2 10-27m14-9l-1 35 7 1 7-34" fill="#C18D5C" stroke-width="4"/>
-        <path d="M475 196l-8 3m42-2l-8 3" stroke-width="4"/>
-        <path d="M505 148q10-19 9-35l15 1q-1 25-13 43" fill="#C18D5C" stroke-width="3"/>
-        <ellipse cx="527" cy="107" rx="17" ry="13" fill="#D5A675" stroke-width="3"/>
-        <ellipse cx="540" cy="112" rx="8" ry="6" fill="#EBD1B2" stroke-width="2"/>
-        <circle cx="532" cy="103" r="2.5" fill="#30241D" stroke="none"/>
-        <path d="M519 95q-9-13-7-26m6 11l-9-5m9 12l-10 2" stroke="#D8C09A" stroke-width="5" fill="none"/>
-        <path d="M533 94q8-11 6-24m-2 12l9-7" stroke="#D8C09A" stroke-width="5" fill="none"/>
-      </g>
+    <!-- Front reindeer -->
+    <g stroke="#62452F" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="490" cy="157" rx="30" ry="17" fill="#C18D5C" stroke-width="3"/>
+      <path d="M476 166l-5 28 7 2 10-27m14-9l-1 35 7 1 7-34" fill="#C18D5C" stroke-width="4"/>
+      <path d="M475 196l-8 3m42-2l-8 3" stroke-width="4"/>
+      <path d="M505 148q10-19 9-35l15 1q-1 25-13 43" fill="#C18D5C" stroke-width="3"/>
+      <ellipse cx="527" cy="107" rx="17" ry="13" fill="#D5A675" stroke-width="3"/>
+      <ellipse cx="540" cy="112" rx="8" ry="6" fill="#EBD1B2" stroke-width="2"/>
+      <circle cx="532" cy="103" r="2.5" fill="#30241D" stroke="none"/>
+      <path d="M519 95q-9-13-7-26m6 11l-9-5m9 12l-10 2" stroke="#D8C09A" stroke-width="5" fill="none"/>
+      <path d="M533 94q8-11 6-24m-2 12l9-7" stroke="#D8C09A" stroke-width="5" fill="none"/>
+    </g>
 
-      <!-- Sleigh runners -->
-      <g stroke="#F2C14E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M91 195Q112 218 162 215H313Q349 215 362 194"/>
-        <path d="M107 203l-13 12"/>
-      </g>
-      <path d="M112 190Q127 205 165 205H313Q338 205 352 187" stroke="#70452E" stroke-width="3" stroke-linecap="round"/>
+    <!-- Sleigh runners -->
+    <g stroke="#F2C14E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M91 195Q112 218 162 215H313Q349 215 362 194"/>
+      <path d="M107 203l-13 12"/>
+    </g>
+    <path d="M112 190Q127 205 165 205H313Q338 205 352 187" stroke="#70452E" stroke-width="3" stroke-linecap="round"/>
 
-      <!-- Sleigh body -->
-      <path d="M112 139Q170 119 242 126Q302 130 342 151L359 180Q323 197 251 197H151Q119 191 106 171Z" fill="url(#sleigh-red)" stroke="#791C2B" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M113 143Q204 124 337 155" stroke="#F2C14E" stroke-width="5" stroke-linecap="round"/>
-      <path d="M130 174Q219 188 342 170" stroke="#F2C14E" stroke-width="3" opacity=".8"/>
-      <path d="M150 143l15 44m137-46l-6 49" stroke="#F2C14E" stroke-width="3" opacity=".55"/>
-      <circle cx="174" cy="160" r="5" fill="#FFF6E8"/>
-      <circle cx="310" cy="163" r="5" fill="#FFF6E8"/>
+    <!-- Sleigh body -->
+    <path d="M112 139Q170 119 242 126Q302 130 342 151L359 180Q323 197 251 197H151Q119 191 106 171Z" fill="url(#sleigh-red)" stroke="#791C2B" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M113 143Q204 124 337 155" stroke="#F2C14E" stroke-width="5" stroke-linecap="round"/>
+    <path d="M130 174Q219 188 342 170" stroke="#F2C14E" stroke-width="3" opacity=".8"/>
+    <path d="M150 143l15 44m137-46l-6 49" stroke="#F2C14E" stroke-width="3" opacity=".55"/>
+    <circle cx="174" cy="160" r="5" fill="#FFF6E8"/>
+    <circle cx="310" cy="163" r="5" fill="#FFF6E8"/>
 
-      <!-- Santa's coat -->
-      <path d="M184 111Q190 82 220 79Q256 75 274 108L282 150H179Z" fill="url(#santa-red)" stroke="#791C2B" stroke-width="3"/>
-      <path d="M190 117Q230 133 274 117" stroke="#FFF6E8" stroke-width="9" stroke-linecap="round"/>
-      <path d="M180 145H282" stroke="#F2C14E" stroke-width="5"/>
-      <rect x="225" y="137" width="17" height="14" rx="3" fill="#F2C14E"/>
-      <rect x="231" y="139" width="5" height="10" rx="1" fill="#8E1728"/>
+    <!-- Santa's coat -->
+    <path d="M184 111Q190 82 220 79Q256 75 274 108L282 150H179Z" fill="url(#santa-red)" stroke="#791C2B" stroke-width="3"/>
+    <path d="M190 117Q230 133 274 117" stroke="#FFF6E8" stroke-width="9" stroke-linecap="round"/>
+    <path d="M180 145H282" stroke="#F2C14E" stroke-width="5"/>
+    <rect x="225" y="137" width="17" height="14" rx="3" fill="#F2C14E"/>
+    <rect x="231" y="139" width="5" height="10" rx="1" fill="#8E1728"/>
 
-      <!-- Santa's face and beard -->
-      <circle cx="231" cy="76" r="25" fill="#F2C6A0" stroke="#9D6348" stroke-width="2"/>
-      <path d="M207 80Q208 112 231 115Q256 111 256 79Q249 96 231 97Q214 96 207 80Z" fill="#FFF6E8"/>
-      <path d="M215 79Q220 73 226 79M237 79Q243 73 248 79" stroke="#70452E" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="224" cy="82" r="2" fill="#30241D"/>
-      <circle cx="241" cy="82" r="2" fill="#30241D"/>
-      <path d="M228 91q4 4 8 0" stroke="#B36B55" stroke-width="2" stroke-linecap="round"/>
+    <!-- Santa's face and beard -->
+    <circle cx="231" cy="76" r="25" fill="#F2C6A0" stroke="#9D6348" stroke-width="2"/>
+    <path d="M207 80Q208 112 231 115Q256 111 256 79Q249 96 231 97Q214 96 207 80Z" fill="#FFF6E8"/>
+    <path d="M215 79Q220 73 226 79M237 79Q243 73 248 79" stroke="#70452E" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="224" cy="82" r="2" fill="#30241D"/>
+    <circle cx="241" cy="82" r="2" fill="#30241D"/>
+    <path d="M228 91q4 4 8 0" stroke="#B36B55" stroke-width="2" stroke-linecap="round"/>
 
-      <!-- Santa's hat -->
-      <path d="M207 65Q208 25 245 30Q264 34 266 59Q245 50 231 60Z" fill="#B3202E" stroke="#791C2B" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M206 63Q230 53 263 62" stroke="#FFF6E8" stroke-width="11" stroke-linecap="round"/>
-      <circle cx="265" cy="30" r="9" fill="#FFF6E8"/>
+    <!-- Santa's hat -->
+    <path d="M207 65Q208 25 245 30Q264 34 266 59Q245 50 231 60Z" fill="#B3202E" stroke="#791C2B" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M206 63Q230 53 263 62" stroke="#FFF6E8" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="265" cy="30" r="9" fill="#FFF6E8"/>
 
-      <!-- Gift sack -->
-      <path d="M278 105Q294 91 312 103Q329 119 316 144Q299 151 279 137Z" fill="#F2C14E" stroke="#A8782E" stroke-width="3"/>
-      <path d="M281 111q17 8 34 0" stroke="#FFF6E8" stroke-width="3" stroke-linecap="round"/>
-      <path d="M294 106q-4-12 5-17q11 6 6 17" stroke="#A8782E" stroke-width="3" fill="none"/>
-    </svg>
+    <!-- Gift sack -->
+    <path d="M278 105Q294 91 312 103Q329 119 316 144Q299 151 279 137Z" fill="#F2C14E" stroke="#A8782E" stroke-width="3"/>
+    <path d="M281 111q17 8 34 0" stroke="#FFF6E8" stroke-width="3" stroke-linecap="round"/>
+    <path d="M294 106q-4-12 5-17q11 6 6 17" stroke="#A8782E" stroke-width="3" fill="none"/>
+  </svg>
   </div>
 </div>
 
