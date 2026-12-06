@@ -80,6 +80,27 @@
         >{flake.type}</span>
       {/each}
     </div>
+
+    <!-- Papá Noel en trineo: capa decorativa de fondo, fuera del flujo. -->
+    <div class="santa-layer" aria-hidden="true">
+      <svg class="santa-svg" viewBox="0 0 200 110" focusable="false">
+        <!-- Trineo base -->
+        <path d="M28,94 Q60,88 92,94 Q124,88 152,94 L158,106 L22,106 Z" fill="#f2c14e" opacity="0.92"/>
+        <path d="M22,106 L18,110 M158,106 L162,110" stroke="#8a5a00" stroke-width="2" fill="none"/>
+        <!-- Papá Noel -->
+        <circle cx="72" cy="70" r="12" fill="#fff6e8"/>
+        <path d="M60,56 Q72,50 84,56" stroke="#b3202e" stroke-width="3" fill="none"/>
+        <path d="M63,70 Q72,82 81,70 Q72,62 63,70" fill="#f3e6d2" opacity="0.97"/>
+        <rect x="66" y="78" width="12" height="16" fill="#b3202e"/>
+        <!-- Reno izquierdo -->
+        <path d="M42,90 L36,82 L30,86 L24,78" stroke="#f3e6d2" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <!-- Reno derecho -->
+        <path d="M136,90 L142,82 L148,86 L154,78" stroke="#f3e6d2" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div class="santa-track">
+        <div class="santa-arc"></div>
+      </div>
+    </div>
   </div>
 
   <div class="app-shell">
@@ -304,6 +325,112 @@
     }
     to {
       transform: translate3d(var(--drift, 40px), 112vh, 0) rotate(320deg);
+    }
+  }
+
+  /* ======================== Papá Noel en trineo ======================== */
+  /* Capa decorativa de fondo, fuera del flujo. Nunca empuja nada. */
+  .santa-layer {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: var(--z-santa);
+    /* El trineo vuela por una franja alta del cielo, lejos del formulario. */
+    clip-path: inset(0 0 70% 0);
+  }
+
+  .santa-svg {
+    position: absolute;
+    width: 120px;
+    height: auto;
+    top: 8vh;
+    left: -140px; /* empieza fuera de pantalla, a la izquierda */
+    will-change: transform;
+    animation:
+      santa-fly 10s linear 6s infinite,   /* primer vuelo tras ~6 s */
+      santa-arc 10s ease-in-out 6s infinite;
+  }
+
+  /* El contenedor del arco sube y baja mientras el trineo avanza lateralmente. */
+  .santa-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100%;
+    will-change: transform;
+  }
+
+  .santa-arc {
+    position: absolute;
+    top: 8vh;
+    left: -140px;
+    width: 120px;
+    height: auto;
+    will-change: transform;
+  }
+
+  @keyframes santa-fly {
+    0% {
+      transform: translateX(0);
+    }
+    88% {
+      transform: translateX(calc(100vw + 140px));
+    }
+    100% {
+      transform: translateX(calc(100vw + 140px));
+    }
+  }
+
+  @keyframes santa-arc {
+    0% {
+      transform: translateY(0) scale(1);
+    }
+    25% {
+      transform: translateY(-14vh) scale(1.02);
+    }
+    50% {
+      transform: translateY(0) scale(1);
+    }
+    75% {
+      transform: translateY(-10vh) scale(1.01);
+    }
+    100% {
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* Pausa cuando el panel está abierto (la pestaña oculta se gestiona igual que
+     la nieve, vía la misma regla global en app.css si se necesita). */
+  :global(html.modal-open) .santa-svg,
+  :global(html.modal-open) .santa-arc {
+    animation-play-state: paused !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .santa-svg,
+    .santa-arc {
+      animation: none !important;
+      /* Queda quieto y visible en un hueco del cielo. */
+      transform: translateX(10vw) translateY(6vh);
+    }
+  }
+
+  /* En móvil reducimos el tamaño y la velocidad; si no hay carril libre, quieto. */
+  @media (max-width: 479px) {
+    .santa-svg,
+    .santa-arc {
+      width: 70px;
+      top: 6vh;
+    }
+  }
+
+  @media (min-width: 640px) {
+    .santa-svg,
+    .santa-arc {
+      width: 140px;
+      top: 10vh;
     }
   }
 

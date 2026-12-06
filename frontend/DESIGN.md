@@ -249,6 +249,7 @@ sistema de numeración decorativo.
 
   /* z-index */
   --z-snow: 1;
+  --z-santa: 1; /* trineo de Papá Noel, misma capa que la nieve */
   --z-garland: 2;
   --z-content: 10;
   --z-header: 50;
@@ -413,11 +414,44 @@ como texto sobre crema**: no cumple contraste y rompe la regla de la sección 2.
 - Un solo momento orquestado por pantalla: la entrada de la portada, no cada sección.
 - Entrada: el sobre sube 12 px y aparece; las etiquetas se posan con un pequeño retardo.
 - Nieve: 10–14 copos en móvil, 24 en escritorio; pausa con pestaña oculta.
-- Nada de animaciones en bucle salvo la guirnalda y la nieve.
+- **Papá Noel en trineo:** capa decorativa de fondo, fuera del flujo del layout. No
+  ocupa espacio, no empuja nada y no vive en la cabecera (a 360 px no hay hueco).
+  Vuelo ocasional (8–12 s de vuelo, ≥ 30 s de reposo dentro del mismo keyframe),
+  solo CSS con `transform`, sin JS, sin `filter`, sin `box-shadow` animados.
+  Reducir los copos de nieve si compite con la guirnalda. No vuela durante el sorteo.
+- Nada de animaciones en bucle salvo la guirnalda, la nieve y el trineo de Papá Noel.
 - **Reduced motion:** la guirnalda y la nieve quedan **estáticas y visibles**, no se
-  eliminan. El parpadeo de `slow` pasa a ámbar fijo. El sorteo muestra el estado final
-  sin barajar. La escena sigue siendo navideña sin movimiento.
+  eliminan. Papá Noel queda quieto y visible en un hueco del cielo. El parpadeo de
+  `slow` pasa a ámbar fijo. El sorteo muestra el estado final sin barajar. La escena
+  sigue siendo navideña sin movimiento.
 - Sin animar filas de la lista de participantes una por una.
+
+### Papá Noel en trineo — detalles de implementación
+
+- **SVG inline:** silueta de trineo, dos renos y Papá Noel, relleno plano cálido
+  (crema/oro), ≤ 4 KB sin comprimir. Sin imágenes, sin GIF, sin Lottie, sin canvas,
+  sin dependencias nuevas. Se inyecta directamente en el markup de
+  `ChristmasLayout.svelte`.
+- **Capa:** `position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+  aria-hidden="true"`; `z-index: var(--z-santa)`. Nunca provoca scroll horizontal.
+- **Animación:** solo `transform`. El elemento exterior recorre la pantalla con
+  `translateX` lineal; el interior sube y baja con `translateY` y `ease-in-out`
+  formando un arco. Sin JS para animar, sin `offset-path`, sin `filter`, sin
+  `drop-shadow`, sin `box-shadow` animados. `will-change` solo durante el vuelo.
+- **Cadencia:** vuelo de 8–12 s y reposo de ≥ 30 s dentro del mismo keyframe (fuera
+  de pantalla). Primer vuelo con `animation-delay` de ~6 s para no competir con la
+  carga. Vuelo más corto y trineo más pequeño en móvil.
+- **Carril libre:** medir con capturas en 360×800, 390×844 y 1440×900 qué franja
+  está libre de párrafos y campos. Volar solo por esa franja, nunca tras texto
+  legible. Si en móvil no hay carril libre, no vuela en móvil (sí en escritorio) y
+  queda estático.
+- **Pausa:** `animation-play-state: paused` cuando la pestaña está oculta (como la
+  nieve) y cuando el panel Santa está abierto (reutilizar la clase que bloquea el
+  scroll, `html.modal-open`).
+- **`prefers-reduced-motion`:** Papá Noel queda quieto y visible en un hueco del
+  cielo, igual que guirnalda y nieve.
+- **Sustituye, no se suma:** si compite con nieve y guirnalda, reducir los copos de
+  nieve. No vuela mientras se anima el sorteo.
 
 ## 9. Prohibido
 
