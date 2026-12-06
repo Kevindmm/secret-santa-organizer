@@ -321,18 +321,21 @@
   });
 </script>
 
+<!-- Golden trail: full-screen Canvas, coordinates in viewport pixels.
+     Kept OUTSIDE .santa-flight so GSAP transforms on the sleigh do not
+     move or distort the trail canvas. -->
+<canvas
+  bind:this={trailCanvas}
+  class="santa-trail-canvas"
+  aria-hidden="true"
+></canvas>
+
+<!-- Only this element is animated by GSAP -->
 <div
   class="santa-flight"
   bind:this={flightEl}
   aria-hidden="true"
 >
-  <!-- Golden trail: full-screen Canvas, coordinates in viewport pixels. -->
-  <canvas
-    bind:this={trailCanvas}
-    class="santa-trail-canvas"
-    aria-hidden="true"
-  ></canvas>
-
   <div class="santa-sleigh-art" bind:this={artEl}>
     <svg
     class="santa-svg"
