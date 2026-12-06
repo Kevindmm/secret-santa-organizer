@@ -26,6 +26,11 @@
   let trailFrame: number | null = null;
   let lastTrailSpawn = 0;
 
+  let previousX: number | null = null;
+  let previousY: number | null = null;
+  let currentRotation = 0;
+  let rotationSetter: ((value: number) => void) | null = null;
+
   const TRAIL_DURATION = 3500;
   const TRAIL_SPAWN_INTERVAL = 95;
 
@@ -54,6 +59,10 @@
       floatTl.kill();
       floatTl = null;
     }
+    rotationSetter = null;
+    previousX = null;
+    previousY = null;
+    currentRotation = 0;
     if (trailFrame !== null) {
       gsap.ticker.remove(updateTrailFromTick);
       trailFrame = null;
@@ -79,6 +88,43 @@
     trailParticles = [];
     lastTrailSpawn = 0;
     clearCanvas();
+  }
+
+  function resetFlightRotationState() {
+    previousX = null;
+    previousY = null;
+    currentRotation = 0;
+    if (flightEl && rotationSetter) {
+      rotationSetter(0);
+    }
+  }
+
+  function updateFlightRotation(flight: HTMLElement) {
+    const x = Number(gsap.getProperty(flight, 'x'));
+    const y = Number(gsap.getProperty(flight, 'y'));
+
+    if (previousX !== null && previousY !== null) {
+      const dx = x - previousX;
+      const dy = y - previousY;
+
+      if (dx > 0.01) {
+        // Positive screen Y means descending.
+        const targetAngle = Math.atan2(dy, dx) * (180 / Math.PI);
+
+        // Extremely subtle inclination, clamped to ±2°.
+        const clampedAngle = gsap.utils.clamp(-2, 2, targetAngle);
+
+        // Smooth interpolation to avoid frame-to-frame jitter.
+        currentRotation += (clampedAngle - currentRotation) * 0.18;
+
+        if (rotationSetter) {
+          rotationSetter(currentRotation);
+        }
+      }
+    }
+
+    previousX = x;
+    previousY = y;
   }
 
   function resizeTrailCanvas() {
@@ -284,6 +330,11 @@
     const art = artEl;
     if (!flight || !art) return;
 
+    // Efficient rotation setter on the flight element (not on art, which
+    // keeps its own float transform from floatTl).
+    rotationSetter = gsap.quickSetter(flight, 'rotation', 'deg') as (value: number) => void;
+    resetFlightRotationState();
+
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
     const sleighW = art.offsetWidth || 190;
@@ -328,46 +379,42 @@
     flightTl = gsap.timeline({ repeat: -1 });
 
     flightTl.set(flight, { x: -sleighW, y: startY });
+    resetFlightRotationState();
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p1, type: 'thru', autoRotate: true },
-      modifiers: {
-        rotation: (rotation) => gsap.utils.clamp(-4, 4, rotation)
-      },
+      motionPath: { path: p1, type: 'thru', autoRotate: false },
+      onUpdate: () => updateFlightRotation(flight),
     });
 
     flightTl.call(clearTrail);
     flightTl.set(flight, { x: -sleighW, y: viewportH * 0.38 });
+    resetFlightRotationState();
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p2, type: 'thru', autoRotate: true },
-      modifiers: {
-        rotation: (rotation) => gsap.utils.clamp(-4, 4, rotation)
-      },
+      motionPath: { path: p2, type: 'thru', autoRotate: false },
+      onUpdate: () => updateFlightRotation(flight),
     });
 
     flightTl.call(clearTrail);
     flightTl.set(flight, { x: -sleighW, y: viewportH * 0.70 });
+    resetFlightRotationState();
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p3, type: 'thru', autoRotate: true },
-      modifiers: {
-        rotation: (rotation) => gsap.utils.clamp(-4, 4, rotation)
-      },
+      motionPath: { path: p3, type: 'thru', autoRotate: false },
+      onUpdate: () => updateFlightRotation(flight),
     });
 
     flightTl.call(clearTrail);
     flightTl.set(flight, { x: -sleighW, y: viewportH * 0.88 });
+    resetFlightRotationState();
     flightTl.to(flight, {
       duration: 16,
       ease: 'none',
-      motionPath: { path: p4, type: 'thru', autoRotate: true },
-      modifiers: {
-        rotation: (rotation) => gsap.utils.clamp(-4, 4, rotation)
-      },
+      motionPath: { path: p4, type: 'thru', autoRotate: false },
+      onUpdate: () => updateFlightRotation(flight),
     });
 
     // Size and prepare the trail canvas before starting the ticker.
