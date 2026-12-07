@@ -266,7 +266,7 @@
     recoverySent = false;
     recoveryError = null;
 
-    // Devolver el foco al botón que abrió la capa.
+    // Return focus to the button that opened the layer.
     void tick().then(() => {
       const target = drawGateTrigger;
       drawGateTrigger = null;
@@ -489,7 +489,7 @@
     deletePassword = '';
     deletePasswordError = null;
 
-    // Devolver el foco al botón que abrió la capa.
+    // Return focus to the button that opened the layer.
     void tick().then(() => {
       const target = deleteGateTrigger;
       deleteGateTrigger = null;
@@ -2004,7 +2004,7 @@
       border-radius: 0;
     }
 
-    /* Cerrar siempre visible mientras la hoja hace scroll. */
+    /* Close always visible while the sheet scrolls. */
     .sheet-head {
       position: sticky;
       top: 0;
@@ -2057,7 +2057,7 @@
     }
   }
 
-  /* Participantes: filas de papel sobre el fieltro. ----------- */
+  /* Participants: paper rows on the felt. ----------- */
 
   .participants-section {
     padding: 0;

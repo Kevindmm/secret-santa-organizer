@@ -155,7 +155,7 @@
     color: var(--gold-300);
   }
 
-  /* Con un código en la URL, el formulario debe verse sin scroll en móvil. */
+  /* With a code in the URL, the form should display without scrolling on mobile. */
   .hero.compact {
     padding-bottom: 0.75rem;
   }
