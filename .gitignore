@@ -63,13 +63,11 @@ dist/
 ### Spring Boot ###
 !**/src/main/**
 !**/src/test/**
-# Application properties
+# Application properties — never tracked (may contain real credentials)
 **/application*.yml
 **/application*.yaml
 **/application*.properties
-!**/src/main/resources/application.properties
-!**/src/main/resources/application-prod.properties
-!**/src/test/resources/application.properties
+# Environment-provided templates are the source of truth
 
 ### Docker ###
 docker-compose.override.yml

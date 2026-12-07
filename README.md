@@ -367,6 +367,38 @@ The root `.gitignore` and `frontend/.gitignore` exclude:
 
 `BREVO_API_KEY` must be an API v3 key, which starts with `xkeysib-`. The SMTP key (`xsmtpsib-`) is a different credential and is rejected by the HTTP API. The startup log reports the SMTP key mistake without printing the key.
 
+## Security
+
+### Credentials never committed
+
+- `.gitignore` excludes all `application*.properties`, `application*.yml`, `application*.yaml` files — none are tracked in git, so real database or email credentials cannot be accidentally committed.
+- `.env` files (except `.env.example` / `.env.test` templates) are excluded from both root and frontend `.gitignore`.
+- All `.log` files are excluded.
+- `PASSWORD_PEPPER` (≥32 random characters) is **required** at startup; the application refuses to start without it. It must be set as an environment variable, never hardcoded.
+
+### Docker Compose
+
+`docker compose up` requires `PASSWORD_PEPPER` to be set in your environment:
+
+```bash
+export PASSWORD_PEPPER="at-least-32-random-characters"
+docker compose up
+```
+
+Without it, the `app` container will fail to start. The database password defaults to `postgres` for local development only; override with `POSTGRES_PASSWORD` for any non-local deployment.
+
+### Security invariants
+
+- Organizer password: HMAC-SHA256 with pepper + BCrypt (cost 12), versioned `v1:$2a$...`. Sent as `X-Game-Password` header, never stored in localStorage, never returned by the API.
+- Draw and deletions require `X-Game-Password` (403 if missing/wrong); legacy games with `admin_password_hash = null` draw without password and cannot recover.
+- `GET /api/games` returns only global totals (games, participants) — no game codes or per-game details, preventing enumeration.
+- Password recovery: owner email only, 202 always (no enumeration), SHA-256 token hash, 1-hour expiry, 2-minute cooldown, link via `/recuperar#token=` fragment.
+- Emails masked in API responses and logs (`an***@test.com`); names/wishlists HTML-escaped in emails; Brevo key never logged.
+- Rate limits in memory per IP + endpoint, including password reset requests and confirmations.
+- CORS restricted to `secret-santa-organizer*.vercel.app` and localhost patterns; credentials disabled.
+
+This README is an informative baseline, not legal advice. Review with a professional before commercial use.
+
 ## Health endpoints
 
 - `GET /actuator/health`: full status, including the database.
