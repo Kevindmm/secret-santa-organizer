@@ -304,5 +304,11 @@
   "privacy.footerLink": "Privacy",
   "privacy.linkLabel": "Privacy policy",
   "santa.recoveryEmailInvalid": "Enter a valid email.",
-  "privacy.legalNote": "This text is an informative baseline and is not legal advice. Before commercial or large-scale use, review the applicable rules with a professional."
+  "privacy.legalNote": "This text is an informative baseline and is not legal advice. Before commercial or large-scale use, review the applicable rules with a professional.",
+  "notFound.title": "Page not found",
+  "notFound.body": "This gift exchange doesn’t exist (or it already left for the North Pole).",
+  "notFound.redirecting": "We’ll take you home in a few seconds.",
+  "notFound.home": "Go to the home page",
+  "notFound.cancel": "Stay here",
+  "notFound.cancelled": "Redirect cancelled."
 }

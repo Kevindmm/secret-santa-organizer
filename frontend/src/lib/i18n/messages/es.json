@@ -304,5 +304,11 @@
   "privacy.footerLink": "Privacidad",
   "privacy.linkLabel": "Política de privacidad",
   "santa.recoveryEmailInvalid": "Escribe un email válido.",
-  "privacy.legalNote": "Este texto es una base informativa y no constituye asesoramiento jurídico. Antes de un uso comercial o a gran escala, revisa la normativa aplicable con un profesional."
+  "privacy.legalNote": "Este texto es una base informativa y no constituye asesoramiento jurídico. Antes de un uso comercial o a gran escala, revisa la normativa aplicable con un profesional.",
+  "notFound.title": "Página no encontrada",
+  "notFound.body": "Este intercambio de regalos no existe (o ya se fue al Polo Norte).",
+  "notFound.redirecting": "Te llevamos al inicio en unos segundos.",
+  "notFound.home": "Ir a la página principal",
+  "notFound.cancel": "Quedarme aquí",
+  "notFound.cancelled": "Redirección cancelada."
 }
