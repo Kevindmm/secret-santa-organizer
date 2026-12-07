@@ -76,8 +76,8 @@ npm run build
 ## Architecture & How It Works
 
 ```
-┌─────────────┐     HTTPS/REST      ┌─────────────┐     JDBC      ┌─────────────┐
-│   Frontend  │ ◄─────────────────► │   Backend   │ ◄────────────► │  Database   │
+┌─────────────┐     HTTPS/REST      ┌─────────────┐      JDBC     ┌─────────────┐
+│   Frontend  │ ◄─────────────────► │   Backend   │ ◄───────────► │  Database   │
 │  (Vercel)   │                     │   (Render)  │               │ (Supabase)  │
 └─────────────┘                     └─────────────┘               └─────────────┘
 ```
