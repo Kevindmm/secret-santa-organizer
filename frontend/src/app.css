@@ -4,9 +4,9 @@
    ========================================================= */
 
 /*
- * Fuentes autoalojadas, subset latino (incluye á é í ó ú ñ ü ¿ ¡).
- * Fraunces limita sus ejes a wght + opsz; Figtree a wght.
- * Presupuesto total: 87,5 KB de woff2. Sin Google Fonts ni CDN en runtime.
+ * Self-hosted fonts, Latin subset (includes á é í ó ú ñ ü ¿ ¡).
+ * Fraunces limits its axes to wght + opsz; Figtree to wght.
+ * Total budget: 87.5 KB of woff2. No Google Fonts or CDN at runtime.
  */
 @font-face {
   font-family: "Fraunces";
@@ -32,7 +32,7 @@
     U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Respaldo con métricas corregidas para evitar saltos de layout. */
+/* Fallback with corrected metrics to avoid layout jumps. */
 @font-face {
   font-family: "Fraunces Fallback";
   src: local("Georgia"), local("Times New Roman");
@@ -81,7 +81,7 @@
   --focus-on-paper: #101820;
   --focus-on-night: #f7d98a;
 
-  /* Alias heredados: mantienen los componentes actuales mientras se migran. */
+  /* Legacy aliases: keep current components working during migration. */
   --bg: var(--night-900);
   --bg-elevated: var(--night-800);
   --surface: rgba(255, 246, 232, 0.05);
@@ -142,7 +142,7 @@
 
   /* Capas */
   --z-snow: 1;
-  --z-santa: 1; /* trineo de Papá Noel, misma capa que la nieve */
+  --z-santa: 1; /* Santa's sleigh, same layer as snow */
   --z-garland: 2;
   --z-content: 10;
   --z-header: 50;
@@ -273,7 +273,7 @@ h3 {
   outline-offset: 3px;
 }
 
-/* Sobre papel el anillo dorado desaparece: se usa tinta oscura. */
+/* On paper the gold ring disappears: dark ink is used instead. */
 .paper :focus-visible,
 .on-paper :focus-visible {
   outline-color: var(--focus-on-paper);
@@ -304,7 +304,7 @@ h3 {
   text-transform: uppercase;
 }
 
-/* Papel: formularios y cartas de resultado. */
+/* Paper: forms and result letters. */
 .paper {
   color-scheme: light;
   color: var(--ink-900);
@@ -403,7 +403,7 @@ h3 {
   }
 }
 
-/* Pliegue de sobre: dos diagonales finas, nunca más de 24 px. */
+/* Envelope flap: two thin diagonals, never more than 24 px. */
 .envelope {
   position: relative;
 }
@@ -531,7 +531,7 @@ h3 {
   line-height: 1.35;
 }
 
-/* El enlace en línea conserva su sitio pero amplía el área táctil. */
+/* The inline link keeps its position but expands the tap area. */
 .privacy-link {
   display: inline-block;
   padding-block: 15px;
@@ -816,7 +816,7 @@ html.modal-open body {
   animation: sheet-up 0.32s var(--ease-out) backwards;
 }
 
-/* La hoja móvil no promete un gesto de arrastre que no existe. */
+/* The mobile sheet does not promise a drag gesture that does not exist. */
 .sheet-handle {
   display: none;
 }

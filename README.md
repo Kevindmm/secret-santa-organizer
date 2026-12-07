@@ -48,6 +48,17 @@ The API base URL is read from `PUBLIC_API_URL` (see `frontend/src/lib/config.js`
 
 A small status widget in the header polls `/actuator/health` on page load and shows three states: backend asleep or unreachable, API up but database down, and everything healthy.
 
+### Santa sleigh animation (v2)
+
+The header shows a Santa sleigh flying continuously from left to right across the full screen. It was rewritten in v2.0 to use the **Web Animations API** (`Element.animate`) instead of GSAP/MotionPath:
+
+- 4 spline-traced lanes cover ~6%–96% of the viewport height, one pass every ~16 seconds, infinite loop
+- Santa always faces forward, never flies backward, no `yoyo`, no rotation beyond a subtle nose tilt (±8°)
+- The reset happens completely off-screen, so there is no visible teleportation between passes
+- A particle trail follows behind the sleigh, animated as a pool of DOM elements (no canvas, no per-frame main-thread work)
+- `paused` freezes Santa in view; `prefers-reduced-motion` parks Santa and disables the trail
+- SSR-safe, cleans up on unmount, no duplicate timelines
+
 ### Languages
 
 The interface is available in Spanish and English. Spanish is the default and the fallback. On the first visit the server picks the language from the `locale` cookie or, if it is missing, from the browser's `Accept-Language` header, and renders `<html lang="...">` accordingly, so there is no flash of the wrong language. The `EN` / `ES` toggle in the header switches instantly without a reload and stores the choice in the same cookie and in `localStorage`.
@@ -343,6 +354,16 @@ This starts PostgreSQL and the Spring Boot API on `http://localhost:8080`. The f
 | `PUBLIC_API_URL` | deployed backend | Frontend API base URL |
 
 Secrets such as `PASSWORD_PEPPER`, `MAIL_FROM` and `BREVO_API_KEY` are read from environment variables and must never be committed. The repository only contains empty defaults.
+
+### Gitignore coverage
+
+The root `.gitignore` and `frontend/.gitignore` exclude:
+
+- All `.env` files (except `.env.example` and `.env.test`, which are templates only)
+- All `.log` files (build logs, test logs, runtime logs)
+- `server/target/` and build output
+- `frontend/node_modules/`, `.svelte-kit/`, `dist/`, `build/`, `.vercel`
+- `.agents/`, `skills-lock.json`, `opencode.json` (local tooling files)
 
 `BREVO_API_KEY` must be an API v3 key, which starts with `xkeysib-`. The SMTP key (`xsmtpsib-`) is a different credential and is rejected by the HTTP API. The startup log reports the SMTP key mistake without printing the key.
 

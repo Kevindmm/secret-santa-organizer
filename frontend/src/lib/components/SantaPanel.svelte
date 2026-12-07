@@ -1700,7 +1700,7 @@
     font-size: 0.88rem;
   }
 
-  /* Contraseña para borrar ---------------------------------- */
+  /* Password for delete ---------------------------------- */
 
   .password-gate {
     position: fixed;
@@ -2148,7 +2148,7 @@
     border-color: rgba(179, 32, 46, 0.3);
   }
 
-  /* Overlays: tarjetas de papel con sello de lacre. ------------ */
+  /* Overlays: paper cards with wax seal. ------------ */
 
   .password-gate {
     z-index: var(--z-overlay-backdrop);

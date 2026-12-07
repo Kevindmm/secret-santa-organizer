@@ -93,7 +93,7 @@
     padding: 2rem 1rem 4.5rem;
   }
 
-  /* Documento legal: medida de 68 caracteres y separadores de tinta. */
+  /* Legal document: 68-character measure and ink separators. */
   .privacy-card {
     padding: clamp(1.4rem, 5vw, 3rem);
     border-radius: var(--radius-lg);
