@@ -35,8 +35,8 @@
   let gameName = $state('');
   let participantName = $state('');
 
-  // El lacre cambia de material: pino al confirmar, cranberry cuando el
-  // sorteo ya estaba hecho, ámbar cuando el enlace caducó o no vale.
+  // The seal changes material: pine on confirmation, cranberry when the draw
+  // already happened, amber when the link expired or is invalid.
   const sealTone = $derived(viewState === 'draw-done' ? 'seal-cranberry' : 'seal-amber');
 
   // The confirmation token travels in the query string and is sent from the
@@ -220,7 +220,7 @@
     margin: 0.4rem auto 1rem;
   }
 
-  /* Sello de lacre: un material por resultado. */
+  /* Wax seal: one material per result. */
   .state-mark {
     display: grid;
     place-items: center;

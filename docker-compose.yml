@@ -24,7 +24,9 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/secretsanta
       SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PASSWORD_PEPPER: ${PASSWORD_PEPPER:}
+      PASSWORD_PEPPER_VERSION: ${PASSWORD_PEPPER_VERSION:-v1}
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Secret Santa Organizer}
       BREVO_API_KEY: ${BREVO_API_KEY:-}

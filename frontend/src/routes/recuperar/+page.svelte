@@ -239,7 +239,7 @@
     margin: 0.4rem auto 1rem;
   }
 
-  /* Sello de lacre: un material por resultado. */
+  /* Wax seal: one material per result. */
   .state-mark {
     display: grid;
     place-items: center;

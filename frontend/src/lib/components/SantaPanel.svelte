@@ -266,7 +266,7 @@
     recoverySent = false;
     recoveryError = null;
 
-    // Devolver el foco al botón que abrió la capa.
+    // Return focus to the button that opened the layer.
     void tick().then(() => {
       const target = drawGateTrigger;
       drawGateTrigger = null;
@@ -489,7 +489,7 @@
     deletePassword = '';
     deletePasswordError = null;
 
-    // Devolver el foco al botón que abrió la capa.
+    // Return focus to the button that opened the layer.
     void tick().then(() => {
       const target = deleteGateTrigger;
       deleteGateTrigger = null;
@@ -1700,7 +1700,7 @@
     font-size: 0.88rem;
   }
 
-  /* Contraseña para borrar ---------------------------------- */
+  /* Password for delete ---------------------------------- */
 
   .password-gate {
     position: fixed;
@@ -2004,7 +2004,7 @@
       border-radius: 0;
     }
 
-    /* Cerrar siempre visible mientras la hoja hace scroll. */
+    /* Close always visible while the sheet scrolls. */
     .sheet-head {
       position: sticky;
       top: 0;
@@ -2057,7 +2057,7 @@
     }
   }
 
-  /* Participantes: filas de papel sobre el fieltro. ----------- */
+  /* Participants: paper rows on the felt. ----------- */
 
   .participants-section {
     padding: 0;
@@ -2148,7 +2148,7 @@
     border-color: rgba(179, 32, 46, 0.3);
   }
 
-  /* Overlays: tarjetas de papel con sello de lacre. ------------ */
+  /* Overlays: paper cards with wax seal. ------------ */
 
   .password-gate {
     z-index: var(--z-overlay-backdrop);

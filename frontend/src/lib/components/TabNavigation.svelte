@@ -85,7 +85,7 @@
     box-shadow: none;
   }
 
-  /* Cordel del que cuelgan las etiquetas. */
+  /* The string from which the tags hang. */
   .tab-navigation::before {
     position: absolute;
     top: 6px;
@@ -118,7 +118,7 @@
       transform var(--dur) var(--ease-spring);
   }
 
-  /* La forma de etiqueta vive en el pseudo-elemento; el botón conserva su outline. */
+  /* The tag shape lives in the pseudo-element; the button keeps its outline. */
   button::before {
     position: absolute;
     inset: 7px 0 0;
