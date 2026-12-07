@@ -40,7 +40,19 @@
   async function copyInviteLink() {
     if (!normalizedCode) return;
 
-    const didCopy = await copyText(buildInviteUrl(normalizedCode));
+    const url = buildInviteUrl(normalizedCode);
+    const text = gameName.trim()
+      ? t('share.whatsappMessageNamed', {
+          name: gameName.trim(),
+          code: normalizedCode,
+          url
+        })
+      : t('share.whatsappMessage', {
+          code: normalizedCode,
+          url
+        });
+
+    const didCopy = await copyText(text);
     if (!didCopy) return;
 
     copied = true;
